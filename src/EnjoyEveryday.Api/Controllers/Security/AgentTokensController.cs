@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Threading;
@@ -51,13 +52,16 @@ public class AgentTokensController : ControllerBase
         _tokenRepo = tokenRepo ?? throw new ArgumentNullException(nameof(tokenRepo));
     }
 
-    private (Guid TenantId, Guid UserId, string Role) GetCallerIdentity()
+    private bool TryGetCallerIdentity(out Guid tenantId, out Guid userId, out string role)
     {
-        var tenantStr = User.FindFirstValue("tenant_id") ?? "10000000-0000-0000-0000-000000000001";
-        var userStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "50000000-0000-0000-0000-000000000002";
-        var role = User.FindFirstValue(ClaimTypes.Role) ?? RoleTemplates.OrganizationAdmin;
-
-        return (Guid.Parse(tenantStr), Guid.Parse(userStr), role);
+        tenantId = Guid.Empty;
+        userId = Guid.Empty;
+        role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+        var tenantStr = User.FindFirstValue("TenantId") ?? User.FindFirstValue("tenant_id");
+        var userStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return !string.IsNullOrWhiteSpace(role)
+            && Guid.TryParse(tenantStr, out tenantId) && tenantId != Guid.Empty
+            && Guid.TryParse(userStr, out userId) && userId != Guid.Empty;
     }
 
     [HttpPost]
@@ -74,7 +78,10 @@ public class AgentTokensController : ControllerBase
             });
         }
 
-        var (tenantId, userId, role) = GetCallerIdentity();
+        if (!TryGetCallerIdentity(out var tenantId, out var userId, out var role))
+        {
+            return Unauthorized();
+        }
 
         // Generate 32 bytes cryptographically secure random token
         var randomBytes = new byte[32];
@@ -88,9 +95,23 @@ public class AgentTokensController : ControllerBase
         var tokenPrefix = $"{rawToken[..Math.Min(14, rawToken.Length)]}...";
         var tokenHash = AgentTokenAuthenticationHandler.HashToken(rawToken);
 
-        var scopes = request.CustomScopes != null && request.CustomScopes.Count > 0
-            ? request.CustomScopes
-            : AgentTokenScopes.GetDefaultScopesForRole(role);
+        var allowedScopes = AgentTokenScopes.GetDefaultScopesForRole(role);
+        List<string> scopes;
+        if (request.CustomScopes != null && request.CustomScopes.Count > 0)
+        {
+            var unauthorizedScopes = request.CustomScopes
+                .Where(s => !allowedScopes.Contains(s, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+            if (unauthorizedScopes.Count > 0)
+            {
+                return Forbid();
+            }
+            scopes = request.CustomScopes;
+        }
+        else
+        {
+            scopes = allowedScopes;
+        }
 
         DateTime? expiresAt = request.ExpiresInDays.HasValue && request.ExpiresInDays.Value > 0
             ? DateTime.UtcNow.AddDays(request.ExpiresInDays.Value)
@@ -127,7 +148,7 @@ public class AgentTokensController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AgentTokenSummaryDto>>> GetUserTokens(CancellationToken cancellationToken)
     {
-        var (tenantId, userId, _) = GetCallerIdentity();
+        if (!TryGetCallerIdentity(out var tenantId, out var userId, out _)) return Unauthorized();
         var tokens = await _tokenRepo.GetUserTokensAsync(tenantId, userId, cancellationToken);
 
         var result = new List<AgentTokenSummaryDto>();
@@ -151,7 +172,7 @@ public class AgentTokensController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> RevokeToken(Guid id, CancellationToken cancellationToken)
     {
-        var (tenantId, userId, _) = GetCallerIdentity();
+        if (!TryGetCallerIdentity(out var tenantId, out var userId, out _)) return Unauthorized();
         var revoked = await _tokenRepo.RevokeTokenAsync(tenantId, id, userId, cancellationToken);
         if (!revoked)
         {

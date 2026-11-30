@@ -134,17 +134,39 @@
     private async Task HandleBranchAvailabilityChangedAsync()
     {
         if (_isDisposed) return;
-        await EvaluateBranchLockAsync();
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await EvaluateBranchLockAsync();
+            if (!_isDisposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (ObjectDisposedException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[MainLayout] HandleBranchAvailabilityChangedAsync error: {ex.Message}");
+        }
     }
 
     private async void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         if (_isDisposed) return;
-        await CloseMobileMenuAsync();
-        await CheckSuspensionAsync();
-        await EvaluateBranchLockAsync();
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await CloseMobileMenuAsync();
+            await CheckSuspensionAsync();
+            await EvaluateBranchLockAsync();
+            if (!_isDisposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (ObjectDisposedException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[MainLayout] HandleLocationChanged error: {ex.Message}");
+        }
     }
 
     private async Task EvaluateBranchLockAsync()
@@ -156,9 +178,17 @@
             var relPath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
             _branchAvailability = await BranchUiGuard.EvaluateRouteAsync(relPath);
         }
-        catch
+        catch (Exception ex)
         {
-            _branchAvailability = null;
+            Console.WriteLine($"[MainLayout] EvaluateBranchLockAsync error (failing closed): {ex.Message}");
+            _branchAvailability ??= new EnjoyEveryday.Daycare.Web.Services.BranchUiAvailabilityResult
+            {
+                IsLoaded = true,
+                IsBranchClosed = true,
+                IsRouteBlocked = true,
+                OperationalStatus = "Unavailable",
+                ClosureReason = "Unable to verify branch operational status. Please refresh and try again."
+            };
         }
     }
 

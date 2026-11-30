@@ -1,11 +1,13 @@
 using EnjoyEveryday.Application.Services;
 using EnjoyEveryday.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnjoyEveryday.Api.Controllers;
 
 [ApiController]
 [Route("api/organizations/{organizationId}/[controller]")]
+[Authorize]
 public class BranchesController : ControllerBase
 {
     private readonly BranchService _branchService;

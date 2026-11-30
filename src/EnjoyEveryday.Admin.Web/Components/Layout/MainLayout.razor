@@ -1,4 +1,4 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 @using Microsoft.FluentUI.AspNetCore.Components
 @using EnjoyEveryday.Application.Services
 @using EnjoyEveryday.Domain.Entities
@@ -435,10 +435,18 @@
 
     private async void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        _isNotificationsOpen = false;
-        await RefreshUnreadCountAsync();
-        await CloseMobileMenuAsync();
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            _isNotificationsOpen = false;
+            await RefreshUnreadCountAsync();
+            await CloseMobileMenuAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Admin MainLayout] HandleLocationChanged error: {ex.Message}");
+        }
     }
 
     private async Task CloseMobileMenuAsync()

@@ -115,7 +115,9 @@ public static class DbRoutineExtensions
         bool ownsTransaction = false;
         if (transaction == null)
         {
-            transaction = connection.BeginTransaction();
+            transaction = connection is System.Data.Common.DbConnection dbConn
+                ? await dbConn.BeginTransactionAsync(cancellationToken)
+                : connection.BeginTransaction();
             ownsTransaction = true;
         }
 
@@ -145,7 +147,10 @@ public static class DbRoutineExtensions
 
             if (ownsTransaction)
             {
-                transaction.Commit();
+                if (transaction is System.Data.Common.DbTransaction dbTx)
+                    await dbTx.CommitAsync(cancellationToken);
+                else
+                    transaction.Commit();
             }
 
             return rows;
@@ -154,7 +159,14 @@ public static class DbRoutineExtensions
         {
             if (ownsTransaction)
             {
-                try { transaction.Rollback(); } catch { }
+                try
+                {
+                    if (transaction is System.Data.Common.DbTransaction dbTx)
+                        await dbTx.RollbackAsync(CancellationToken.None);
+                    else
+                        transaction.Rollback();
+                }
+                catch { }
             }
             throw;
         }

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using EnjoyEveryday.Application.Services;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,30 +19,46 @@ public class DaycareEndOfDayBackgroundService : BackgroundService
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<DaycareEndOfDayBackgroundService> _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly TimeZoneInfo _businessTimeZone;
     private DateTime? _lastExecutedDate;
 
     public DaycareEndOfDayBackgroundService(
         IServiceProvider serviceProvider,
         ILogger<DaycareEndOfDayBackgroundService> logger,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IConfiguration configuration)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
         _timeProvider = timeProvider;
+        var tzId = configuration["Daycare:TimeZoneId"] ?? "Asia/Kolkata";
+        _businessTimeZone = ResolveTimeZone(tzId);
+    }
+
+    private static TimeZoneInfo ResolveTimeZone(string timeZoneId)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        }
+        catch
+        {
+            return TimeZoneInfo.Local;
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("DaycareEndOfDayBackgroundService started.");
+        _logger.LogInformation("DaycareEndOfDayBackgroundService started (TimeZone: {TimeZone}).", _businessTimeZone.Id);
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                var localNow = _timeProvider.GetLocalNow();
-                var today = localNow.Date;
+                var businessNow = TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), _businessTimeZone);
+                var today = businessNow.Date;
                 // Operating hours end at 7:00 PM (19:00). Closed between 7:00 PM and 7:00 AM.
-                bool isDaycareClosed = localNow.Hour >= 19 || localNow.Hour < 7;
+                bool isDaycareClosed = businessNow.Hour >= 19 || businessNow.Hour < 7;
 
                 if (isDaycareClosed && _lastExecutedDate != today)
                 {

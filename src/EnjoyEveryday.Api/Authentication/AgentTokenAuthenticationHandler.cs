@@ -67,6 +67,7 @@ public class AgentTokenAuthenticationHandler : AuthenticationHandler<Authenticat
         {
             new(ClaimTypes.NameIdentifier, token.UserId.ToString()),
             new(ClaimTypes.Role, token.Role),
+            new("TenantId", token.TenantId.ToString()),
             new("tenant_id", token.TenantId.ToString()),
             new("token_id", token.Id.ToString()),
             new("token_name", token.TokenName),

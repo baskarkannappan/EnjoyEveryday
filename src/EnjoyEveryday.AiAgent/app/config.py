@@ -21,7 +21,11 @@ class Settings:
 
     # Server-to-server security
     SERVICE_SECRET: Optional[str] = os.getenv("AI_SERVICE_SECRET", None)
-    REQUIRE_SERVICE_AUTH: bool = os.getenv("REQUIRE_SERVICE_AUTH", "false").lower() == "true"
+    REQUIRE_SERVICE_AUTH: bool = os.getenv(
+        "REQUIRE_SERVICE_AUTH",
+        "false" if os.getenv("DEBUG", "false").lower() == "true" else "true"
+    ).lower() == "true"
+    CORS_ALLOWED_ORIGINS: str = os.getenv("CORS_ALLOWED_ORIGINS", "")
 
     # Rate limiting & bounds
     RATE_LIMIT_PER_MINUTE: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "60"))

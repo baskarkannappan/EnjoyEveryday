@@ -57,9 +57,16 @@ public class McpController : ControllerBase
             }
 
             var method = methodProp.GetString()!;
-            var role = User.FindFirstValue(ClaimTypes.Role) ?? RoleTemplates.OrganizationAdmin;
-            var tenantStr = User.FindFirstValue("tenant_id") ?? "10000000-0000-0000-0000-000000000001";
-            var tenantId = Guid.Parse(tenantStr);
+            var role = User.FindFirstValue(ClaimTypes.Role);
+            var tenantStr = User.FindFirstValue("TenantId") ?? User.FindFirstValue("tenant_id");
+            if (string.IsNullOrWhiteSpace(role) || !Guid.TryParse(tenantStr, out var tenantId) || tenantId == Guid.Empty)
+            {
+                return Unauthorized(new McpRpcResponse
+                {
+                    Id = id,
+                    Error = new McpRpcError { Code = -32001, Message = "Unauthorized: Missing tenant or role claim." }
+                });
+            }
 
             switch (method.ToLowerInvariant())
             {

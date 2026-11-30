@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Dapper;
 using EnjoyEveryday.Application.Services;
-using EnjoyEveryday.Shared.Tenancy;
+using EnjoyEveryday.Shared.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -42,36 +44,42 @@ public class MonthlyTuitionBillingBackgroundService : BackgroundService
                 var localNow = _timeProvider.GetLocalNow();
                 var currentPeriod = localNow.ToString("yyyy-MM");
 
-                // Execute once a month (on the 1st of the month, or initial run for current period)
-                // during early morning off-peak hours (between 02:00 and 04:00 AM) or when starting fresh
+                // Execute once a month on the 1st of the month during early morning off-peak hours (02:00 - 04:59 AM)
                 bool isEligibleHour = localNow.Hour >= 2 && localNow.Hour <= 4;
                 bool isNewPeriod = _lastExecutedPeriod != currentPeriod;
 
-                if (isNewPeriod && (localNow.Day == 1 || isEligibleHour))
+                if (isNewPeriod && localNow.Day == 1 && isEligibleHour)
                 {
                     using var scope = _serviceProvider.CreateScope();
                     var billingService = scope.ServiceProvider.GetRequiredService<IBillingService>();
-                    var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+                    var dbFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
 
-                    var tenantId = tenantContext.TenantId != Guid.Empty
-                        ? tenantContext.TenantId
-                        : Guid.Parse("10000000-0000-0000-0000-000000000001");
+                    using var conn = await dbFactory.CreateConnectionAsync(stoppingToken);
+                    var tenantIds = await conn.QueryAsync<Guid>(
+                        "SELECT DISTINCT tenant_id FROM organizations WHERE is_active = TRUE");
 
-                    _logger.LogInformation("Executing monthly recurring tuition billing run for tenant {TenantId}, period {Period}", tenantId, currentPeriod);
+                    foreach (var tenantId in tenantIds)
+                    {
+                        if (tenantId == Guid.Empty) continue;
 
-                    var result = await billingService.ExecuteMonthlyTuitionBillingRunAsync(
-                        tenantId,
-                        localNow,
-                        branchId: null,
-                        ct: stoppingToken);
+                        _logger.LogInformation("Executing monthly recurring tuition billing run for tenant {TenantId}, period {Period}", tenantId, currentPeriod);
+
+                        var result = await billingService.ExecuteMonthlyTuitionBillingRunAsync(
+                            tenantId,
+                            localNow,
+                            branchId: null,
+                            ct: stoppingToken);
+
+                        _logger.LogInformation(
+                            "Monthly recurring tuition billing completed for tenant {TenantId}: {Generated} generated, {Skipped} skipped existing, {Errors} errors, Total \u20b9{Total:N2}",
+                            tenantId,
+                            result.InvoicesGenerated,
+                            result.SkippedExisting,
+                            result.Errors,
+                            result.TotalAmountBilled);
+                    }
 
                     _lastExecutedPeriod = currentPeriod;
-                    _logger.LogInformation(
-                        "Monthly recurring tuition billing completed: {Generated} generated, {Skipped} skipped existing, {Errors} errors, Total \u20b9{Total:N2}",
-                        result.InvoicesGenerated,
-                        result.SkippedExisting,
-                        result.Errors,
-                        result.TotalAmountBilled);
                 }
             }
             catch (Exception ex)

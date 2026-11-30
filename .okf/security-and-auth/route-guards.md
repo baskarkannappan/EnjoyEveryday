@@ -97,6 +97,19 @@ Redirects navigate to `/access-denied?reason=<token>`:
   - `X-Content-Type-Options: nosniff` (anti-MIME sniffing).
   - `Referrer-Policy: strict-origin-when-cross-origin` (referrer privacy).
   - Kestrel Server Header disabled (`options.AddServerHeader = false`).
-* **AI Microservice CORS**: Python AI agent strictly whitelists explicit EnjoyEveryday web portal origins rather than wildcards.
+  - `UseForwardedHeaders` (`X-Forwarded-For`, `X-Forwarded-Proto`) enabled across `Api`, `Daycare.Web`, `Admin.Web`, and `Parent.Web` for reverse-proxy HTTPS/OAuth/IP fidelity.
+* **AI Microservice CORS & Auth**: Python AI agent (`EnjoyEveryday.AiAgent`) whitelists explicit EnjoyEveryday web portal origins (plus `CORS_ALLOWED_ORIGINS`), restricts allowed headers, and enforces fail-closed `REQUIRE_SERVICE_AUTH` (`true` outside `DEBUG=true`) with constant-time `X-Service-Token` verification.
+
+### 9. API Authorization, Fail-Closed Claims & SSRF/IDOR Guards (`EnjoyEveryday.Api`)
+* **Global Fallback Policy**: `EnjoyEveryday.Api` enforces an `AuthorizationPolicyBuilder().RequireAuthenticatedUser()` `FallbackPolicy` so all endpoints require authentication unless explicitly marked `[AllowAnonymous]`.
+* **Fail-Closed Identity & Tenant Resolution**: `McpController`, `WebhooksController`, `AgentTokensController`, and `TeacherController` require valid `TenantId`/`tenant_id` and `Role` claims (returning `401 Unauthorized` when missing) instead of falling back to development tenant/admin defaults.
+* **IDOR & Scope Escalation Prevention**:
+  - `BillingController` restricts access to admin roles (`PlatformAdmin`, `Superadmin`, `OrganizationOwner`, `OrganizationAdmin`, `BranchAdmin`) and verifies organization ownership (`CanAccessOrganization`).
+  - `AgentTokensController` restricts `CustomScopes` to the caller's role-allowed scopes (`AgentTokenScopes.GetDefaultScopesForRole`).
+* **Webhook SSRF Protection**: `WebhooksController` restricts webhook management to admin roles, requires HTTPS in non-development environments, and blocks loopback, private RFC1918, and link-local/metadata (`169.254.0.0/16`) targets.
+* **Infrastructure Hardening**:
+  - `DataProtection` keys use `SetApplicationName("EnjoyEveryday")` and persist to `DataProtection:KeysPath` / `DATAPROTECTION_KEYS_PATH` (or `dp-keys` in non-dev) so auth cookies and `DataProtectionCredentialProtector` secrets survive restarts.
+  - `DaycareRealtimeClient` only bypasses TLS certificate validation when `ASPNETCORE_ENVIRONMENT=Development`.
+  - `NpgsqlConnectionFactory` defaults `MaxPoolSize` to `25` per service to avoid PostgreSQL connection exhaustion across portals.
 
 
