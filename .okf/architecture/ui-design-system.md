@@ -25,18 +25,30 @@ EnjoyEveryday is a daycare and early-childhood education management platform.
 
 | Variable | Hex Value | Purpose |
 |:---|:---|:---|
-| `--bg` | `#f5f5ef` / `#f7f8f5` | Page background |
+| `--bg` | `#f7f8f5` / `#f5f5ef` | Page background |
 | `--surface` | `#ffffff` | Primary card / container surface |
-| `--surface-soft` | `#f8f9f5` | Inner sections, tags, subtle input background |
-| `--border` | `#e4e7df` / `#e1e6e0` | Subtle warm border lines |
-| `--text` | `#26332d` | Primary body and heading text (deep forest slate) |
-| `--muted` | `#6c7870` / `#7c877f` | Subtitles, labels, timestamps, secondary details |
-| `--accent` | `#557c6c` / `#52745e` | Signature brand sage green (primary buttons & highlights) |
-| `--accent-light` | `#e6eee9` / `#e5eee8` | Active badges, avatar background, highlighted pills |
-| `--accent-dark` | `#3e6253` | Button hover, icon color, strong status badges |
+| `--surface-soft` | `#f2f5f1` / `#f8f9f5` | Inner sections, tags, subtle input background |
+| `--surface-warm` | `#fdfaf4` / `#f4eee1` | Special highlights, warmth cards |
+| `--border` | `#e2e6de` / `#e4e7df` | Subtle warm border lines |
+| `--border-subtle` | `#edf0ea` | Inner dividers and grid separators |
+| `--text` | `#24332c` / `#26332d` | Primary body and heading text (deep forest charcoal) |
+| `--muted` | `#637269` / `#6c7870` | Subtitles, labels, timestamps, secondary details |
+| `--accent` | `#557c6c` / `#52745e` | Signature brand sage green (highlights & badges) |
+| `--accent-light` | `#eaf1ed` / `#e6eee9` | Active badges, avatar background, highlighted pills |
+| `--accent-dark` | `#263c35` / `#31523c` | Primary button fill, deep headings, strong status badges |
 | `--warm` | `#f4eee1` / `#f5efe3` | Warm sand / cream accent |
-| `--shadow` | `0 8px 30px rgba(40, 55, 47, .06)` | Standard natural card elevation shadow |
-| `--radius` | `18px` | Standard border radius for cards & major containers |
+| `--shadow` | `0 1px 3px rgba(36, 51, 44, .04)` | Flat subtle natural edge shadow |
+| `--radius` | `2px` | Standard flat border radius for cards & major containers |
+| `--radius-sm` | `2px` | Standard border radius for buttons, inputs, and chips |
+
+### Semantic Module Accent Identities
+- **Organization Dashboard**: Forest (`#263c35`) & Sage (`#557c6c`)
+- **Experience Planning**: Sage (`#557c6c`) & Soft Lavender (`#9575cd`)
+- **Attendance**: Soft Blue (`#3b7b9e`) & Sage
+- **Admissions & Enrollment**: Terracotta Sand (`#c97a56`) & Soft Peach
+- **Children & Journey**: Nature Green (`#438965`) & Mint
+- **Daily Care**: Warm Honey Sand (`#b8860b`)
+- **Safety & Trust**: Crimson Alert (`#c53030`)
 
 ## 3. Typography & Sizing
 * **Font Family**: `"Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` — defined once as `--ee-font` in `src/EnjoyEveryday.UI.Shared/wwwroot/css/ee-foundation.css`.
