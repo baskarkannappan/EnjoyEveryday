@@ -128,6 +128,13 @@ To eliminate inconsistent font families, oversized headings, illegible micro-tex
 * **Unsaved Changes Guard (`UnsavedChangesGuard.razor`)**: Reusable Blazor `<NavigationLock>` component preventing accidental internal and external navigation away from dirty forms (`ChildEnrollmentWizard`, `Settings`).
 * **Universal Confirmation (`ConfirmModal.razor`)**: Accessible Scandinavian-styled confirmation dialog replacing native browser `window.confirm(...)`.
 
+## 11. Modern Web Standards & Progressive Enhancement (`ee-foundation.css` & Portal Stylesheets)
+* **Standardized Scrollbars**: All custom scrollbars across `UI.Shared`, `Admin.Web`, `Daycare.Web`, and `Parent.Web` (including `app.css`, `customstyles.css`, `NavMenu.razor`, `WizardSidebar.razor.css`, `WarehouseInventoryPage.razor.css`, and `MaterialOrdersPage.razor.css`) use standard `scrollbar-width` and `scrollbar-color` backed by CSS custom properties (`--scrollbar-thumb`, `--scrollbar-track`) with >= 3:1 contrast (WCAG 1.4.11); legacy `::-webkit-scrollbar*` rules are isolated inside `@supports not (scrollbar-color: auto)` (or `@supports not (scrollbar-width: none)`) with `scrollbar-width: auto` resets.
+* **Typography Wrapping**: Short headings (`h1`–`h6`, `.hero h1`, `.section-title h3`) use `text-wrap: balance`; multi-line paragraphs (`p`) use `text-wrap: pretty`.
+* **Keyboard Focus & Reduced Motion**: Interactive controls and form inputs use `:focus-visible` with a 2px `var(--accent-dark, #263c35)` outline (suppressing focus rings only on `:focus:not(:focus-visible)`); tactile button press feedback (`scale: 0.98`) is gated behind `@media (prefers-reduced-motion: no-preference)`.
+* **Accessible Form Validation (`ee-accessibility.js`)**: Loaded with `defer` across all three portals (`_content/EnjoyEveryday.UI.Shared/js/ee-accessibility.js`). Syncs `aria-invalid`, `aria-describedby` (via `data-error`), and a polite live-region announcer with `:user-invalid` (with `WeakMap` fallback for older browsers), paired with `.visually-hidden` and `.error-msg` styles in `ee-foundation.css`.
+* **Container Queries & Intrinsic Animations**: `.content` and `.card-container` define `container-type: inline-size` for `@container`-driven layouts (`.people-grid` uses `minmax(min(100%, 280px), 1fr)`), `:root` opts into `interpolate-size: allow-keywords` for `.collapsible-panel` / `.accordion-content`, and horizontal chip/tab strips use `scroll-snap-type: x proximity`.
+
 
 
 

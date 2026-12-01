@@ -6,6 +6,7 @@
    ===================================================================== */
 
 :root {
+    interpolate-size: allow-keywords;
     --ee-font: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --body-font: var(--ee-font);
     --font-family: var(--ee-font);
@@ -135,29 +136,37 @@ body {
 }
 
 /* Always Visible, High-Contrast Scandinavian Scrollbar */
-::-webkit-scrollbar {
-    width: 14px !important;
-    height: 14px !important;
-}
-
-::-webkit-scrollbar-track {
-    background: #ebeee8 !important;
-    border-left: 1px solid var(--border, #e4e7df) !important;
-}
-
-::-webkit-scrollbar-thumb {
-    background: #557c6c !important;
-    border-radius: 7px !important;
-    border: 3px solid #ebeee8 !important;
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background: #31523c !important;
-}
-
 * {
+    --scrollbar-thumb: var(--accent, #557c6c);
+    --scrollbar-track: #ebeee8;
     scrollbar-width: thin;
-    scrollbar-color: #557c6c #ebeee8;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+    * {
+        scrollbar-width: auto;
+    }
+
+    ::-webkit-scrollbar {
+        width: 14px !important;
+        height: 14px !important;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: var(--scrollbar-track) !important;
+        border-left: 1px solid var(--border, #e4e7df) !important;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb) !important;
+        border-radius: 7px !important;
+        border: 3px solid var(--scrollbar-track) !important;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: var(--accent-dark, #31523c) !important;
+    }
 }
 
 fluent-layout,
@@ -202,6 +211,13 @@ body :where(code, pre, kbd, samp, .mono, [class*="mono"]) {
 }
 
 /* ---------- 2. Consistent Heading Hierarchy ---------- */
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6,
+.hero h1,
+.section-title h3 {
+    text-wrap: balance;
+}
+
 body h1, h1, .h1, [class*="page-title"]:not([class*="sub"]) {
     font-family: var(--ee-font) !important;
     font-size: var(--fs-2xl) !important;
@@ -247,6 +263,7 @@ p {
     font-size: var(--fs-base) !important;
     line-height: var(--lh-base) !important;
     color: var(--text, #26332d);
+    text-wrap: pretty;
 }
 
 /* Secondary & Muted Typography (Consistent 11.5px–12px across all pages) */
@@ -489,25 +506,34 @@ fluent-layout-item[area="Navigation"],
 }
 
 /* Slim, elegant sidebar scrollbar */
-.custom-nav *::-webkit-scrollbar {
-    width: 6px !important;
-    height: 6px !important;
-}
-.custom-nav *::-webkit-scrollbar-track {
-    background: transparent !important;
-    border-left: none !important;
-}
-.custom-nav *::-webkit-scrollbar-thumb {
-    background: rgba(85, 124, 108, 0.25) !important;
-    border-radius: 4px !important;
-    border: none !important;
-}
-.custom-nav *::-webkit-scrollbar-thumb:hover {
-    background: rgba(85, 124, 108, 0.5) !important;
-}
 .custom-nav * {
+    --scrollbar-thumb: rgba(85, 124, 108, 0.25);
+    --scrollbar-track: transparent;
     scrollbar-width: thin;
-    scrollbar-color: rgba(85, 124, 108, 0.25) transparent;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+    .custom-nav * {
+        scrollbar-width: auto;
+    }
+
+    .custom-nav *::-webkit-scrollbar {
+        width: 6px !important;
+        height: 6px !important;
+    }
+    .custom-nav *::-webkit-scrollbar-track {
+        background: var(--scrollbar-track) !important;
+        border-left: none !important;
+    }
+    .custom-nav *::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb) !important;
+        border-radius: 4px !important;
+        border: none !important;
+    }
+    .custom-nav *::-webkit-scrollbar-thumb:hover {
+        background: rgba(85, 124, 108, 0.5) !important;
+    }
 }
 
 /* ---------- 5. Cards & Dashboard Density ---------- */
@@ -551,11 +577,28 @@ fluent-layout-item[area="Navigation"],
 }
 
 /* Directory & People Grids (matches /children multi-column card arrangement) */
+.content,
+.card-container {
+    container-type: inline-size;
+}
+
 .people-grid {
     display: grid !important;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)) !important;
     gap: 20px !important;
     margin-top: 20px !important;
+}
+
+@container (max-width: 520px) {
+    .people-grid {
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+
+    .hero {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
 }
 
 @media (max-width: 640px) {
@@ -656,9 +699,15 @@ select optgroup {
        input[type="email"], input[type="password"], input[type="number"], input[type="tel"],
        input[type="url"], input[type="date"], input[type="time"], input[type="datetime-local"],
        input:not([type])):focus {
-    outline: none !important;
     border-color: var(--accent, #52745e) !important;
     box-shadow: 0 0 0 2px rgba(82, 116, 94, 0.16) !important;
+}
+
+:where(.search, .filter, select, textarea, input[type="text"], input[type="search"],
+       input[type="email"], input[type="password"], input[type="number"], input[type="tel"],
+       input[type="url"], input[type="date"], input[type="time"], input[type="datetime-local"],
+       input:not([type])):focus:not(:focus-visible) {
+    outline: none;
 }
 
 input[type="checkbox"],
@@ -1079,7 +1128,6 @@ img, video { height: auto; }
     box-shadow: 0 1px 3px rgba(40, 55, 47, 0.05) !important;
     transition: all 0.15s ease-in-out !important;
     line-height: 1.3 !important;
-    outline: none !important;
     user-select: none !important;
 }
 
@@ -1816,4 +1864,111 @@ fluent-dialog:has(.custom-nav) .fluent-dialog-body {
         padding: 9px 12px !important;
         font-size: 13.5px !important;
     }
+}
+
+/* =========================================================================
+   Modern Accessibility, Focus & Natural Interaction Polish
+   ========================================================================= */
+:is(a, button, summary, [tabindex], [role="button"]):focus-visible {
+    outline: 2px solid var(--accent-dark, #263c35) !important;
+    outline-offset: 2px;
+}
+
+:is(.search, .filter, select, textarea, input[type="text"], input[type="search"],
+    input[type="email"], input[type="password"], input[type="number"], input[type="tel"],
+    input[type="url"], input[type="date"], input[type="time"], input[type="datetime-local"],
+    input:not([type])):focus-visible {
+    outline: 2px solid var(--accent-dark, #263c35) !important;
+    outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :where(button, .btn):not(:disabled) {
+        transition: box-shadow 150ms ease-out, scale 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
+    }
+
+    :where(button, .btn):active:not(:disabled) {
+        scale: 0.98;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+    }
+
+    .collapsible-panel,
+    .accordion-content {
+        transition: none !important;
+    }
+}
+
+/* Accessible Visually-Hidden Live Region & :user-invalid Form Feedback */
+.visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+}
+
+.error-msg {
+    display: none;
+    color: var(--color-danger-text, #9b2c2c);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    margin-top: 4px;
+}
+
+:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
+    border-color: var(--color-danger, #c53030) !important;
+    background-color: var(--color-danger-bg, #fbe2dc) !important;
+}
+
+:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) ~ .error-msg {
+    display: block;
+}
+
+/* Intrinsic-Size Collapsible Panels */
+.collapsible-panel,
+.accordion-content {
+    block-size: 0;
+    overflow: hidden;
+    transition: block-size 0.3s ease-out;
+}
+
+.collapsible-panel.is-open,
+.accordion-content.is-open {
+    block-size: auto;
+}
+
+/* Hover-Revealed Card Actions: Always Reachable via Keyboard Focus & Touch */
+:is(.card, .person, .experience) .hover-actions {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+}
+
+:is(.card, .person, .experience):is(:hover, :focus-within) .hover-actions {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    :is(.card, .person, .experience) .hover-actions {
+        opacity: 1;
+    }
+}
+
+/* Horizontal Chip & Tab Strip Scroll Snapping */
+.tabs,
+.chip-scroll {
+    scroll-snap-type: x proximity;
+}
+
+.tabs > *,
+.chip-scroll > * {
+    scroll-snap-align: start;
 }
