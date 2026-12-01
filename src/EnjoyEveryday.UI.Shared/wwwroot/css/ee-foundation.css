@@ -1972,3 +1972,101 @@ fluent-dialog:has(.custom-nav) .fluent-dialog-body {
 .chip-scroll > * {
     scroll-snap-align: start;
 }
+
+/* =========================================================================
+   Responsive Data Table Wrapper (.table-wrapper)
+   Sticky headers + container-aware overflow for wide operational tables
+   ========================================================================= */
+.table-wrapper {
+    overflow: auto;
+    max-inline-size: 100%;
+    max-block-size: min(620px, 78vh);
+    container-type: inline-size;
+    border: 1px solid var(--border, #e4e7df);
+    background: var(--surface, #ffffff);
+}
+
+.table-wrapper table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.table-wrapper thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+}
+
+.table-wrapper tbody th {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--surface, #ffffff);
+}
+
+/* =========================================================================
+   Native Top-Layer <dialog> & [popover] Entry/Exit + Scroll Containment
+   ========================================================================= */
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background-color: rgba(38, 51, 45, 0);
+    transition-property: background-color, display, overlay;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
+    background-color: rgba(38, 51, 45, 0.45);
+
+    @starting-style {
+        background-color: rgba(38, 51, 45, 0);
+    }
+}
+
+dialog,
+[popover] {
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    dialog,
+    [popover] {
+        transform: scale(0.96);
+    }
+}
+
+dialog[open],
+[popover]:is(:popover-open, .\:popover-open) {
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        transform: scale(1);
+
+        @starting-style {
+            transform: scale(0.96);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    dialog,
+    dialog::backdrop,
+    [popover] {
+        transition-duration: 0.1s;
+    }
+}
