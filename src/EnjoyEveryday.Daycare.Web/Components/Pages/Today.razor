@@ -49,6 +49,8 @@ else if (_currentView == "OrgAdmin")
     private HashSet<Guid> _assignedClassroomIds = new();
     private HashSet<Guid> _assignedBranchIds = new();
 
+    private bool _isDisposed;
+
     protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += HandleLocationChanged;
@@ -58,10 +60,22 @@ else if (_currentView == "OrgAdmin")
 
     private async void HandlePreferenceChanged()
     {
-        if (!string.IsNullOrEmpty(ViewPreference.CurrentView) && _currentView != ViewPreference.CurrentView)
+        if (_isDisposed) return;
+        try
         {
-            _currentView = ViewPreference.CurrentView;
-            await InvokeAsync(StateHasChanged);
+            if (!string.IsNullOrEmpty(ViewPreference.CurrentView) && _currentView != ViewPreference.CurrentView)
+            {
+                _currentView = ViewPreference.CurrentView;
+                if (!_isDisposed)
+                {
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+        catch (ObjectDisposedException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Today] HandlePreferenceChanged error: {ex.Message}");
         }
     }
 
@@ -168,6 +182,7 @@ else if (_currentView == "OrgAdmin")
 
     public void Dispose()
     {
+        _isDisposed = true;
         Navigation.LocationChanged -= HandleLocationChanged;
         ViewPreference.OnViewChanged -= HandlePreferenceChanged;
     }

@@ -4,12 +4,14 @@ using System.Threading.Tasks;
 using EnjoyEveryday.Application.Services;
 using EnjoyEveryday.Domain.Entities;
 using EnjoyEveryday.Domain.Entities.Learning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnjoyEveryday.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class PlannerController : ControllerBase
 {
     private readonly PlannerService _plannerService;

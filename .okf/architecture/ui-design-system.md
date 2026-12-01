@@ -25,18 +25,30 @@ EnjoyEveryday is a daycare and early-childhood education management platform.
 
 | Variable | Hex Value | Purpose |
 |:---|:---|:---|
-| `--bg` | `#f5f5ef` / `#f7f8f5` | Page background |
+| `--bg` | `#f7f8f5` / `#f5f5ef` | Page background |
 | `--surface` | `#ffffff` | Primary card / container surface |
-| `--surface-soft` | `#f8f9f5` | Inner sections, tags, subtle input background |
-| `--border` | `#e4e7df` / `#e1e6e0` | Subtle warm border lines |
-| `--text` | `#26332d` | Primary body and heading text (deep forest slate) |
-| `--muted` | `#6c7870` / `#7c877f` | Subtitles, labels, timestamps, secondary details |
-| `--accent` | `#557c6c` / `#52745e` | Signature brand sage green (primary buttons & highlights) |
-| `--accent-light` | `#e6eee9` / `#e5eee8` | Active badges, avatar background, highlighted pills |
-| `--accent-dark` | `#3e6253` | Button hover, icon color, strong status badges |
+| `--surface-soft` | `#f2f5f1` / `#f8f9f5` | Inner sections, tags, subtle input background |
+| `--surface-warm` | `#fdfaf4` / `#f4eee1` | Special highlights, warmth cards |
+| `--border` | `#e2e6de` / `#e4e7df` | Subtle warm border lines |
+| `--border-subtle` | `#edf0ea` | Inner dividers and grid separators |
+| `--text` | `#24332c` / `#26332d` | Primary body and heading text (deep forest charcoal) |
+| `--muted` | `#637269` / `#6c7870` | Subtitles, labels, timestamps, secondary details |
+| `--accent` | `#557c6c` / `#52745e` | Signature brand sage green (highlights & badges) |
+| `--accent-light` | `#eaf1ed` / `#e6eee9` | Active badges, avatar background, highlighted pills |
+| `--accent-dark` | `#263c35` / `#31523c` | Primary button fill, deep headings, strong status badges |
 | `--warm` | `#f4eee1` / `#f5efe3` | Warm sand / cream accent |
-| `--shadow` | `0 8px 30px rgba(40, 55, 47, .06)` | Standard natural card elevation shadow |
-| `--radius` | `18px` | Standard border radius for cards & major containers |
+| `--shadow` | `0 1px 3px rgba(36, 51, 44, .04)` | Flat subtle natural edge shadow |
+| `--radius` | `2px` | Standard flat border radius for cards & major containers |
+| `--radius-sm` | `2px` | Standard border radius for buttons, inputs, and chips |
+
+### Semantic Module Accent Identities
+- **Organization Dashboard**: Forest (`#263c35`) & Sage (`#557c6c`)
+- **Experience Planning**: Sage (`#557c6c`) & Soft Lavender (`#9575cd`)
+- **Attendance**: Soft Blue (`#3b7b9e`) & Sage
+- **Admissions & Enrollment**: Terracotta Sand (`#c97a56`) & Soft Peach
+- **Children & Journey**: Nature Green (`#438965`) & Mint
+- **Daily Care**: Warm Honey Sand (`#b8860b`)
+- **Safety & Trust**: Crimson Alert (`#c53030`)
 
 ## 3. Typography & Sizing
 * **Font Family**: `"Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` — defined once as `--ee-font` in `src/EnjoyEveryday.UI.Shared/wwwroot/css/ee-foundation.css`.
@@ -115,6 +127,17 @@ To eliminate inconsistent font families, oversized headings, illegible micro-tex
 * **SignalR Reconnection Banner**: Non-intrusive top-center floating status banner (`#components-reconnect-modal`) styled to reflect reconnecting, paused, and expired states without obscuring active work.
 * **Unsaved Changes Guard (`UnsavedChangesGuard.razor`)**: Reusable Blazor `<NavigationLock>` component preventing accidental internal and external navigation away from dirty forms (`ChildEnrollmentWizard`, `Settings`).
 * **Universal Confirmation (`ConfirmModal.razor`)**: Accessible Scandinavian-styled confirmation dialog replacing native browser `window.confirm(...)`.
+
+## 11. Modern Web Standards & Progressive Enhancement (`ee-foundation.css` & Portal Stylesheets)
+* **Standardized Scrollbars**: All custom scrollbars across `UI.Shared`, `Admin.Web`, `Daycare.Web`, and `Parent.Web` (including `app.css`, `customstyles.css`, `NavMenu.razor`, `WizardSidebar.razor.css`, `WarehouseInventoryPage.razor.css`, and `MaterialOrdersPage.razor.css`) use standard `scrollbar-width` and `scrollbar-color` backed by CSS custom properties (`--scrollbar-thumb`, `--scrollbar-track`) with >= 3:1 contrast (WCAG 1.4.11); legacy `::-webkit-scrollbar*` rules are isolated inside `@supports not (scrollbar-color: auto)` (or `@supports not (scrollbar-width: none)`) with `scrollbar-width: auto` resets.
+* **Typography Wrapping**: Short headings (`h1`–`h6`, `.hero h1`, `.section-title h3`) use `text-wrap: balance`; multi-line paragraphs (`p`) use `text-wrap: pretty`.
+* **Keyboard Focus & Reduced Motion**: Interactive controls and form inputs use `:focus-visible` with a 2px `var(--accent-dark, #263c35)` outline (suppressing focus rings only on `:focus:not(:focus-visible)`); tactile button press feedback (`scale: 0.98`) is gated behind `@media (prefers-reduced-motion: no-preference)`.
+* **Accessible Form Validation (`ee-accessibility.js`)**: Loaded with `defer` across all three portals (`_content/EnjoyEveryday.UI.Shared/js/ee-accessibility.js`). Syncs `aria-invalid`, `aria-describedby` (via `data-error`), and a polite live-region announcer with `:user-invalid` (with `WeakMap` fallback for older browsers), paired with `.visually-hidden` and `.error-msg` styles in `ee-foundation.css`.
+* **Container Queries & Intrinsic Animations**: `.content` and `.card-container` define `container-type: inline-size` for `@container`-driven layouts (`.people-grid` uses `minmax(min(100%, 280px), 1fr)`), `:root` opts into `interpolate-size: allow-keywords` for `.collapsible-panel` / `.accordion-content`, and horizontal chip/tab strips use `scroll-snap-type: x proximity`.
+* **Responsive Data Tables & Top-Layer Dialogs**: `.table-wrapper` (applied on `WarehouseInventoryPage.razor` and `BillingPage.razor` with `tabindex="0" role="region"`) provides container-aware overflow with sticky `thead` and `tbody th` headers; native `<dialog>` and `[popover]` elements use `@starting-style`, `transition-behavior: allow-discrete`, `overlay`, and `overscroll-behavior: contain` (on `dialog:modal`, `dialog::backdrop` with `overflow: hidden`, `ConfirmModal.razor`, and `MediaLightbox.razor`) to animate smoothly and prevent background scroll chaining.
+* **Media Loading**: Off-screen timeline, gallery, and card images (`JourneyTimelineCard`, `RhythmTimelineItemCard`, `OperationsTodayRhythmTimeline`, `PersonCard`, `FacilityProfileView`) use `loading="lazy"` and `decoding="async"`.
+* **Forced Colors Mode & Theme Compliance**: `@media (forced-colors: active)` in `ee-foundation.css` provides system-color fallbacks (`Highlight`, `CanvasText`, `ButtonText`) for focus rings, cards, dialogs, and primary controls; all portals are free of prohibited generic Tailwind blues (`#2563eb`, `#1d4ed8`, `#3b82f6`).
+* **Cross-Portal Semantic Module Accents (`--mod-accent`)**: `ee-foundation.css` defines `--mod-accent`, `--mod-accent-dark`, and `--mod-accent-soft` across all three portals (`Daycare.Web`, `Parent.Web`, `Admin.Web`) via module selectors (`:has(...)` and `[data-module="planning|attendance|admissions|billing|safety|dailycare"]`), driving `.hero` accent borders, `.eyebrow` labels, primary buttons, and active tabs.
 
 
 

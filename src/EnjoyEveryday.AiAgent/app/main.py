@@ -37,13 +37,25 @@ allowed_origins = [
     "http://127.0.0.1:7005",
     "https://127.0.0.1:7005",
 ]
+if settings.CORS_ALLOWED_ORIGINS:
+    allowed_origins.extend(
+        [origin.strip() for origin in settings.CORS_ALLOWED_ORIGINS.split(",") if origin.strip()]
+    )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-Tenant-Api-Key",
+        "X-OpenAI-Api-Key",
+        "X-Tenant-Id",
+        "X-Service-Token",
+        "X-Correlation-Id",
+    ],
 )
 
 @app.middleware("http")

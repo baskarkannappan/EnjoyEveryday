@@ -4,6 +4,7 @@ using EnjoyEveryday.Infrastructure.Data;
 using EnjoyEveryday.Infrastructure.Repositories;
 using EnjoyEveryday.Shared.Audit;
 using EnjoyEveryday.Shared.Data;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -108,8 +109,20 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IDaycareAnnouncementRepository, DaycareAnnouncementRepository>();
         services.AddScoped<IClassroomGiftingRepository, ClassroomGiftingRepository>();
 
-        // Razorpay Payment Gateway
-        services.AddDataProtection();
+        // Razorpay Payment Gateway & Persistent DataProtection Keys
+        var dpBuilder = services.AddDataProtection()
+            .SetApplicationName("EnjoyEveryday");
+        var dpKeysPath = configuration["DataProtection:KeysPath"]
+            ?? Environment.GetEnvironmentVariable("DATAPROTECTION_KEYS_PATH");
+        if (!string.IsNullOrWhiteSpace(dpKeysPath))
+        {
+            dpBuilder.PersistKeysToFileSystem(new DirectoryInfo(dpKeysPath));
+        }
+        else if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            var defaultProdKeysPath = Path.Combine(AppContext.BaseDirectory, "dp-keys");
+            dpBuilder.PersistKeysToFileSystem(new DirectoryInfo(defaultProdKeysPath));
+        }
         services.AddSingleton<EnjoyEveryday.Application.Services.ICredentialProtector, EnjoyEveryday.Infrastructure.Services.DataProtectionCredentialProtector>();
         services.Configure<EnjoyEveryday.Application.Services.RazorpaySettings>(
             configuration.GetSection(EnjoyEveryday.Application.Services.RazorpaySettings.SectionName));
@@ -120,11 +133,14 @@ public static class InfrastructureServiceRegistration
 
         // Realtime Notifications
         services.AddScoped<EnjoyEveryday.Application.Services.IRealtimeNotificationService, EnjoyEveryday.Infrastructure.Services.HttpRealtimeNotificationService>();
-        services.AddHttpClient("DaycareRealtimeClient")
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        var realtimeClientBuilder = services.AddHttpClient("DaycareRealtimeClient");
+        if (string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            realtimeClientBuilder.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
             {
                 ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
             });
+        }
 
         // Facility Profile (About Us & Contact Us) and Inquiries
         services.AddScoped<EnjoyEveryday.Application.Services.IFacilityProfileService, EnjoyEveryday.Infrastructure.Services.FacilityProfileService>();

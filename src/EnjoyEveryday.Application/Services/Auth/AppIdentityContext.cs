@@ -157,7 +157,7 @@ public class AppIdentityContext : IUserContext, ITenantContext
             var user = User;
             if (user?.Identity?.IsAuthenticated == true)
             {
-                var tenantClaim = user.FindFirst("TenantId")?.Value;
+                var tenantClaim = user.FindFirst("TenantId")?.Value ?? user.FindFirst("tenant_id")?.Value;
                 if (Guid.TryParse(tenantClaim, out var tenantId))
                     return tenantId;
 

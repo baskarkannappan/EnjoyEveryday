@@ -23,11 +23,11 @@ public class NpgsqlConnectionFactory : IDbConnectionFactory, IAsyncDisposable, I
         builder.ConnectionStringBuilder.Pooling = true;
         if (builder.ConnectionStringBuilder.MinPoolSize == 0)
         {
-            builder.ConnectionStringBuilder.MinPoolSize = 5;
+            builder.ConnectionStringBuilder.MinPoolSize = 2;
         }
-        if (builder.ConnectionStringBuilder.MaxPoolSize <= 20)
+        if (builder.ConnectionStringBuilder.MaxPoolSize == 100 || builder.ConnectionStringBuilder.MaxPoolSize <= 20)
         {
-            builder.ConnectionStringBuilder.MaxPoolSize = 100;
+            builder.ConnectionStringBuilder.MaxPoolSize = 25;
         }
         builder.ConnectionStringBuilder.ConnectionIdleLifetime = 300; // 5 minutes
         builder.ConnectionStringBuilder.ConnectionPruningInterval = 10; // Prune stale pooled connections every 10s

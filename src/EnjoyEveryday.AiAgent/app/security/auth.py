@@ -1,6 +1,7 @@
 from fastapi import Header, HTTPException, Depends
 from typing import Optional
 import hashlib
+import hmac
 import uuid
 from app.config import settings
 from app.security.tenant_context import TenantContext
@@ -20,9 +21,14 @@ async def get_tenant_context(
     t_id = x_tenant_id if isinstance(x_tenant_id, str) else None
     corr_id = x_correlation_id if isinstance(x_correlation_id, str) else None
 
-    # 1. Server-to-server authorization check if configured
-    if settings.REQUIRE_SERVICE_AUTH and settings.SERVICE_SECRET:
-        if not svc_token or svc_token != settings.SERVICE_SECRET:
+    # 1. Server-to-server authorization check (fail closed when required)
+    if settings.REQUIRE_SERVICE_AUTH:
+        if not settings.SERVICE_SECRET:
+            raise HTTPException(
+                status_code=503,
+                detail="Service misconfigured: AI_SERVICE_SECRET is required when REQUIRE_SERVICE_AUTH is enabled."
+            )
+        if not svc_token or not hmac.compare_digest(svc_token, settings.SERVICE_SECRET):
             raise HTTPException(
                 status_code=401,
                 detail="Unauthorized: Missing or invalid X-Service-Token."
