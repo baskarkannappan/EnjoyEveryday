@@ -16,25 +16,25 @@
                     <div style="width: 24px; height: 24px; border-radius: 6px; background: var(--accent-light, #e6eee9); color: var(--accent-dark, #31523c); display: grid; place-items: center; box-shadow: 0 1px 3px rgba(49, 82, 60, 0.12);">
                         <img src="/images/logo.png" alt="EnjoyEveryday" style="width: 16px; height: 16px; object-fit: contain;" />
                     </div>
-                    <div style="font-weight: 750; font-size: 14px; letter-spacing: -0.5px; color: var(--text);">EnjoyEveryday</div>
+                    <div class="mobile-brand-name" style="font-weight: 750; font-size: 14px; letter-spacing: -0.5px;">EnjoyEveryday</div>
                 </div>
             </FluentStack>
 
             @if (!_isSuspended)
             {
                 <button type="button"
+                        class="mobile-search-btn"
                         @onclick="OpenQuickSearchAsync"
                         title="Quick Search"
-                        aria-label="Quick Search"
-                        style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--surface-soft, #f8f9f5); border: 1px solid var(--border, #e4e7df); border-radius: 8px; color: var(--text, #26332d); font-size: 12px; font-weight: 600; cursor: pointer;">
-                    <FluentIcon Value="@(new Icons.Regular.Size16.Search())" Color="Color.Custom" CustomColor="var(--accent-dark, #31523c)" />
+                        aria-label="Quick Search">
+                    <FluentIcon Value="@(new Icons.Regular.Size16.Search())" Color="Color.Custom" CustomColor="currentColor" />
                     <span>Search</span>
                 </button>
             }
         </div>
     </FluentLayoutItem>
 
-    <FluentLayoutItem Area="LayoutArea.Navigation" Width="228px">
+    <FluentLayoutItem Area="LayoutArea.Navigation" Width="@(_isSidebarCollapsed ? "62px" : "228px")" Class="@(_isSidebarCollapsed ? "nav-rail-collapsed" : "nav-rail-expanded")">
         @if (_isSuspended)
         {
             <div style="padding: 24px 16px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; background: var(--surface, #ffffff); border-right: 1px solid var(--border, #e4e7df); box-sizing: border-box;">
@@ -70,7 +70,11 @@
         {
             <CascadingValue Value="CloseMobileMenuAsync" Name="CloseMobileMenu">
                 <CascadingValue Value="OpenQuickSearchAsync" Name="OpenQuickSearch">
-                    <NavMenu />
+                    <CascadingValue Value="_isSidebarCollapsed" Name="IsSidebarCollapsed">
+                        <CascadingValue Value="@(EventCallback.Factory.Create(this, ToggleSidebarCollapseAsync))" Name="ToggleSidebarCollapse">
+                            <NavMenu />
+                        </CascadingValue>
+                    </CascadingValue>
                 </CascadingValue>
             </CascadingValue>
         }
@@ -118,7 +122,14 @@
 @code {
     private FluentLayoutHamburger? _hamburger;
     private GlobalQuickSearch? _quickSearch;
+    private bool _isSidebarCollapsed = true;
     private bool _isDisposed = false;
+
+    private Task ToggleSidebarCollapseAsync()
+    {
+        _isSidebarCollapsed = !_isSidebarCollapsed;
+        return Task.CompletedTask;
+    }
     private bool _isSuspended = false;
     private EnjoyEveryday.Daycare.Web.Services.BranchUiAvailabilityResult? _branchAvailability;
     private EnjoyEveryday.Daycare.Web.Services.UserRoleProfile? _userProfile;

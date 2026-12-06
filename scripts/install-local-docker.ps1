@@ -79,7 +79,7 @@ try {
     $composeDbId = (docker compose ps -a -q db 2>$null).Trim()
 
     if ($dbAlreadyRunningOn5433 -and [string]::IsNullOrWhiteSpace($composeDbId)) {
-        Write-Host "[OK] Existing PostgreSQL detected on localhost:5433 — leaving it untouched." -ForegroundColor Yellow
+        Write-Host "[OK] Existing PostgreSQL detected on localhost:5433 - leaving it untouched." -ForegroundColor Yellow
         Write-Host "     Routing containers to host.docker.internal:5433." -ForegroundColor Yellow
         Set-EnvValue -FilePath $envFile -Key "DB_HOST" -Value "host.docker.internal"
         Set-EnvValue -FilePath $envFile -Key "DB_PORT" -Value "5433"
@@ -89,7 +89,7 @@ try {
             Write-Host "[OK] Starting existing Compose 'db' container without recreating it..." -ForegroundColor Yellow
             docker start $composeDbId | Out-Null
         } else {
-            Write-Host "[OK] Existing Compose 'db' container is already running — leaving it untouched." -ForegroundColor Yellow
+            Write-Host "[OK] Existing Compose 'db' container is already running - leaving it untouched." -ForegroundColor Yellow
         }
         Set-EnvValue -FilePath $envFile -Key "DB_HOST" -Value "db"
         Set-EnvValue -FilePath $envFile -Key "DB_PORT" -Value "5432"

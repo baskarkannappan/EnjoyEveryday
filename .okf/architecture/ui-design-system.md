@@ -86,7 +86,7 @@ EnjoyEveryday is a daycare and early-childhood education management platform.
     * Automatic mobile drawer close invocation via cascading parameter `CloseMobileMenu` or explicit `OnClick`.
 * **Typography & Casing**: Group headers, main menu items, and submenus are consistently formatted in Title Case / Camel Case (`My Workspace`, `Daycare Operations`, `People & Admissions`, `Child Development`) with `text-transform: none` to maintain a calm, natural, Scandinavian aesthetic rather than aggressive all-caps.
 * **Nested Submenus**: Multi-level hierarchical submenus use `HashSet<string> _openSubmenus` for independent expand/collapse states with `border-left: 1.5px solid var(--border)` visual rails.
-* **Context Display & Switchers**: Sidebar footer houses the user avatar, name, active role badge, quick workspace switchers (`/select-branch`, `/select-organization`), and view dropdown selector for multi-role users.
+* **Context Display & Switchers**: On desktop web (`> 768px`), `MainLayout.razor` + `NavMenu.razor` default to a collapsed `62px` icon rail across all roles (`OrgAdmin`, `BranchAdmin`, `LeadTeacher`, `Teacher`) and expand to `228px` on toggle or group-icon click (mobile drawer remains full-width). The expanded sidebar footer groups the `View` selector and `ThemeSwitcher` inside `.nav-controls-card` above the profile/actions row.
 * **Smart Auto-Expansion**: Active child routes automatically expand their parent submenu and highlight active links, while unrelated submenus remain unaffected.
 
 ## 7. Web Performance & Core Web Vitals Standards (Lighthouse 90+)
