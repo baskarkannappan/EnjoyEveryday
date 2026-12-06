@@ -12,40 +12,49 @@
 @inject EnjoyEveryday.Daycare.Web.Services.IBranchOperationalUiGuard BranchUiGuard
 @implements IDisposable
 
-<nav class="custom-nav" style="padding: 10px 8px; height: 100%; display: flex; flex-direction: column;">
+<nav class="custom-nav @(IsSidebarCollapsed ? "is-collapsed" : "is-expanded")" style="padding: 10px 8px; height: 100%; display: flex; flex-direction: column;">
     
-    <div style="flex-grow: 1; overflow-y: auto; padding-right: 3px;">
+    <div class="nav-scroll-body" style="flex-grow: 1; overflow-y: auto; padding-right: 3px;">
     
-    <!-- BRANDING HEADER -->
-    <a href="/" @onclick="HandleNavItemClickAsync" style="text-decoration: none; display: flex; gap: 9px; align-items: center; padding: 6px 8px 10px;">
-        <div style="width: 32px; height: 32px; border-radius: 0px; background: var(--accent-light, #e6eee9); color: var(--accent-dark, #31523c); display: grid; place-items: center; font-size: 16px; box-shadow: 0 2px 6px rgba(85, 124, 108, 0.12);">
-            <img src="/images/logo.png" alt="EnjoyEveryday" style="width: 22px; height: 22px; object-fit: contain;" />
-        </div>
-        <div>
-            <div style="display: flex; align-items: center; gap: 6px;">
-                <span style="font-weight: 800; font-size: 14px; letter-spacing: -0.3px; color: var(--text, #26332d); line-height: 1.2;">EnjoyEveryday</span>
-                <span style="font-size: 9px; font-weight: 700; background: var(--accent-light, #eaf1ed); color: var(--accent-dark, #263c35); padding: 1px 5px; border-radius: 2px; border: 1px solid var(--color-info-border, #c8dacd); white-space: nowrap; flex-shrink: 0;">v2.1-pipeline</span>
+    <!-- BRANDING HEADER + DESKTOP COLLAPSE TOGGLE -->
+    <div class="nav-brand-bar">
+        <a href="/" @onclick="HandleNavItemClickAsync" class="nav-brand-link" title="EnjoyEveryday">
+            <div class="nav-brand-logo">
+                <img src="/images/logo.png" alt="EnjoyEveryday" style="width: 20px; height: 20px; object-fit: contain;" />
             </div>
-            <div style="font-size: 10px; color: var(--muted, #6c7870); font-weight: 600;">
-                @if (_currentNavView == "Teacher")
-                {
-                    <span>My Classroom</span>
-                }
-                else if (_currentNavView == "LeadTeacher")
-                {
-                    <span>Lead Classroom Coordination</span>
-                }
-                else if (_currentNavView == "BranchAdmin")
-                {
-                    <span>Branch Operations</span>
-                }
-                else
-                {
-                    <span>Organization Management</span>
-                }
+            <div class="nav-brand-text">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-weight: 800; font-size: 13.5px; letter-spacing: -0.3px; color: var(--text, #26332d); line-height: 1.2;">EnjoyEveryday</span>
+                    <span style="font-size: 9px; font-weight: 700; background: var(--accent-light, #eaf1ed); color: var(--accent-dark, #263c35); padding: 1px 5px; border-radius: 2px; border: 1px solid var(--color-info-border, #c8dacd); white-space: nowrap; flex-shrink: 0;">v2.1-pipeline</span>
+                </div>
+                <div style="font-size: 10px; color: var(--muted, #6c7870); font-weight: 600;">
+                    @if (_currentNavView == "Teacher")
+                    {
+                        <span>My Classroom</span>
+                    }
+                    else if (_currentNavView == "LeadTeacher")
+                    {
+                        <span>Lead Classroom Coordination</span>
+                    }
+                    else if (_currentNavView == "BranchAdmin")
+                    {
+                        <span>Branch Operations</span>
+                    }
+                    else
+                    {
+                        <span>Organization Management</span>
+                    }
+                </div>
             </div>
-        </div>
-    </a>
+        </a>
+        <button type="button"
+                class="nav-rail-toggle-btn"
+                @onclick="() => ToggleSidebarCollapse.InvokeAsync()"
+                title="@(IsSidebarCollapsed ? "Expand menu" : "Collapse menu")"
+                aria-label="@(IsSidebarCollapsed ? "Expand navigation menu" : "Collapse navigation menu")">
+            @(IsSidebarCollapsed ? "»" : "«")
+        </button>
+    </div>
 
     <!-- QUICK SEARCH TRIGGER -->
     <button type="button" class="nav-quick-search-btn" @onclick="HandleOpenQuickSearchAsync" title="Quick Search (Ctrl+K)">
@@ -67,7 +76,7 @@
     @* ========================================================================= *@
     @foreach (var group in GetActiveNavGroups())
     {
-        <div class="nav-group-header" @onclick="() => ToggleGroup(group.Key)">
+        <div class="nav-group-header" title="@group.Title" @onclick="() => HandleGroupClickAsync(group.Key)">
             <div class="nav-group-header-label">
                 <FluentIcon Value="@group.Icon" Width="15px" Color="Color.Custom" CustomColor="@group.Color" />
                 <span class="nav-group-header-title">@group.Title</span>
@@ -133,9 +142,37 @@
                 var initial = !string.IsNullOrWhiteSpace(userName) ? userName.Trim()[0].ToString().ToUpper() : "E";
             }
             <div class="nav-profile-footer">
+                <div class="nav-controls-card">
+                    @if (_availableViewsCount > 1)
+                    {
+                        <div class="nav-view-switcher">
+                            <label for="nav-view-select" class="nav-view-label">View</label>
+                            <select id="nav-view-select" class="nav-view-select" @onchange="HandleSwitchView">
+                                @if (_availableViews.Contains("Teacher"))
+                                {
+                                    <option value="/?view=teacher" selected="@(_currentNavView == "Teacher")">Educator</option>
+                                }
+                                @if (_availableViews.Contains("LeadTeacher"))
+                                {
+                                    <option value="/?view=leadteacher" selected="@(_currentNavView == "LeadTeacher")">Lead Teacher</option>
+                                }
+                                @if (_availableViews.Contains("BranchAdmin"))
+                                {
+                                    <option value="/?view=branchadmin" selected="@(_currentNavView == "BranchAdmin")">Branch Admin</option>
+                                }
+                                @if (_availableViews.Contains("OrgAdmin"))
+                                {
+                                    <option value="/?view=orgadmin" selected="@(_currentNavView == "OrgAdmin")">Org Admin</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    <EnjoyEveryday.UI.Shared.Components.ThemeSwitcher />
+                </div>
+
                 <div class="nav-profile-row" @onclick="HandleNavItemClickAsync">
                     <!-- Avatar and user info -->
-                    <a href="/profile" class="nav-profile-info" title="View Profile">
+                    <a href="/profile" class="nav-profile-info" title="@userName (@_currentNavView) — View Profile">
                         <div class="nav-profile-avatar">
                             @initial
                         </div>
@@ -151,13 +188,13 @@
                         {
                             <a href="/select-branch" 
                                title="Switch Branch" 
-                               class="nav-action-btn">
+                               class="nav-action-btn nav-secondary-action">
                                 <FluentIcon Value="@(new Icons.Regular.Size16.Building())" Color="Color.Custom" CustomColor="var(--accent, #52745e)" />
                             </a>
                         }
                         <a href="/select-organization" 
                            title="Switch Organization" 
-                           class="nav-action-btn">
+                           class="nav-action-btn nav-secondary-action">
                             <FluentIcon Value="@(new Icons.Regular.Size16.BuildingSwap())" Color="Color.Custom" CustomColor="var(--accent, #52745e)" />
                         </a>
                         <a href="/auth/logout" 
@@ -168,32 +205,6 @@
                         </a>
                     </div>
                 </div>
-
-                @if (_availableViewsCount > 1)
-                {
-                    <div class="nav-view-switcher">
-                        <label for="nav-view-select" class="nav-view-label">View:</label>
-                        <select id="nav-view-select" class="nav-view-select" @onchange="HandleSwitchView">
-                            @if (_availableViews.Contains("Teacher"))
-                            {
-                                <option value="/?view=teacher" selected="@(_currentNavView == "Teacher")">Educator</option>
-                            }
-                            @if (_availableViews.Contains("LeadTeacher"))
-                            {
-                                <option value="/?view=leadteacher" selected="@(_currentNavView == "LeadTeacher")">Lead Teacher</option>
-                            }
-                            @if (_availableViews.Contains("BranchAdmin"))
-                            {
-                                <option value="/?view=branchadmin" selected="@(_currentNavView == "BranchAdmin")">Branch Admin</option>
-                            }
-                            @if (_availableViews.Contains("OrgAdmin"))
-                            {
-                                <option value="/?view=orgadmin" selected="@(_currentNavView == "OrgAdmin")">Org Admin</option>
-                            }
-                        </select>
-                    </div>
-                }
-                <EnjoyEveryday.UI.Shared.Components.ThemeSwitcher />
             </div>
         </Authorized>
     </AuthorizeView>
@@ -396,6 +407,141 @@
     }
 
     /* Redesigned Profile Footer & View Switcher */
+    .nav-brand-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 4px 4px 10px;
+    }
+
+    .nav-brand-link {
+        text-decoration: none;
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .nav-brand-logo {
+        width: 32px;
+        height: 32px;
+        border-radius: var(--radius-sm, 6px);
+        background: var(--accent-light, #e6eee9);
+        color: var(--accent-dark, #31523c);
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        box-shadow: 0 2px 6px rgba(85, 124, 108, 0.12);
+    }
+
+    .nav-brand-text {
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .nav-rail-toggle-btn {
+        width: 24px;
+        height: 24px;
+        border-radius: var(--radius-sm, 6px);
+        border: 1px solid var(--border, #e4e7df);
+        background: var(--surface, #ffffff);
+        color: var(--muted, #6c7870);
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-grid;
+        place-items: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        line-height: 1;
+        padding: 0;
+    }
+
+    .nav-rail-toggle-btn:hover {
+        background: var(--surface-soft, #f8f9f5);
+        color: var(--text, #26332d);
+    }
+
+    @@media (max-width: 768px) {
+        .nav-rail-toggle-btn {
+            display: none;
+        }
+    }
+
+    @@media (min-width: 769px) {
+        .custom-nav.is-collapsed {
+            padding: 10px 6px !important;
+        }
+
+        .custom-nav.is-collapsed .nav-scroll-body {
+            padding-right: 0 !important;
+        }
+
+        .custom-nav.is-collapsed .nav-brand-bar {
+            flex-direction: column;
+            gap: 6px;
+            padding: 2px 0 8px;
+        }
+
+        .custom-nav.is-collapsed .nav-brand-link {
+            justify-content: center;
+        }
+
+        .custom-nav.is-collapsed .nav-brand-text,
+        .custom-nav.is-collapsed .nav-quick-search-text,
+        .custom-nav.is-collapsed .nav-quick-search-kbd,
+        .custom-nav.is-collapsed .nav-branch-closed-pill,
+        .custom-nav.is-collapsed .nav-group-header-title,
+        .custom-nav.is-collapsed .nav-group-header-chevron,
+        .custom-nav.is-collapsed .nav-group,
+        .custom-nav.is-collapsed .nav-controls-card,
+        .custom-nav.is-collapsed .nav-profile-meta,
+        .custom-nav.is-collapsed .nav-secondary-action {
+            display: none !important;
+        }
+
+        .custom-nav.is-collapsed .nav-quick-search-btn {
+            justify-content: center;
+            padding: 8px;
+        }
+
+        .custom-nav.is-collapsed .nav-group-header {
+            justify-content: center;
+            padding: 9px 6px;
+            margin-top: 4px;
+        }
+
+        .custom-nav.is-collapsed .nav-group-header-label {
+            justify-content: center;
+        }
+
+        .custom-nav.is-collapsed .nav-profile-footer {
+            align-items: center;
+            padding-top: 8px;
+        }
+
+        .custom-nav.is-collapsed .nav-profile-row {
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .custom-nav.is-collapsed .nav-profile-info {
+            padding: 0;
+            justify-content: center;
+        }
+    }
+
+    .nav-controls-card {
+        background: var(--surface-soft, #f8f9f5);
+        border: 1px solid var(--border, #e4e7df);
+        border-radius: var(--radius-sm, 6px);
+        padding: 7px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
     .nav-profile-footer {
         border-top: 1px solid rgba(228, 231, 223, 0.75);
         padding-top: 10px;

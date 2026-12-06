@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,6 +17,12 @@ public partial class NavMenu
 
     [CascadingParameter(Name = "OpenQuickSearch")]
     public Func<Task>? OpenQuickSearch { get; set; }
+
+    [CascadingParameter(Name = "IsSidebarCollapsed")]
+    public bool IsSidebarCollapsed { get; set; }
+
+    [CascadingParameter(Name = "ToggleSidebarCollapse")]
+    public EventCallback ToggleSidebarCollapse { get; set; }
 
     private async Task HandleOpenQuickSearchAsync()
     {
@@ -50,6 +56,19 @@ public partial class NavMenu
     private readonly HashSet<string> _openGroups = new(StringComparer.OrdinalIgnoreCase);
 
     private bool IsGroupOpen(string groupKey) => _openGroups.Contains(groupKey);
+
+    private async Task HandleGroupClickAsync(string groupKey)
+    {
+        if (IsSidebarCollapsed && ToggleSidebarCollapse.HasDelegate)
+        {
+            _openGroups.Clear();
+            _openSubmenus.Clear();
+            _openGroups.Add(groupKey);
+            await ToggleSidebarCollapse.InvokeAsync();
+            return;
+        }
+        ToggleGroup(groupKey);
+    }
 
     private void ToggleGroup(string groupKey)
     {
