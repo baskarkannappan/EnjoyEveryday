@@ -32,6 +32,12 @@ public partial class BranchAdminDashboard
     // Modals
     private bool _isMaterialsBasketOpen = false;
     private bool _isEndOfDayModalOpen = false;
+    private bool _isFloatModalOpen = false;
+    private bool _loadingFloatTeachers = false;
+    private bool _dispatchingFloat = false;
+    private Guid _floatTargetClassroomId;
+    private string _floatTargetClassroomName = "";
+    private List<TeacherShiftItem> _availableFloatTeachers = new();
     private bool _isSessionModalOpen = false;
     private Guid _activeSessionScheduleId;
     private bool _isPhotoModalOpen = false;
@@ -185,6 +191,60 @@ public partial class BranchAdminDashboard
             }
         }
         await RefreshBoardAsync();
+    }
+
+    private async Task SwitchToBranchAsync(Branch branch)
+    {
+        _selectedBranchId = branch.Id.ToString();
+        ViewPreference.SetActiveBranch(branch.Id, branch.Name);
+        await RefreshBoardAsync();
+    }
+
+    private async Task OpenFloatAssignModalAsync(Guid classroomId, string classroomName)
+    {
+        _floatTargetClassroomId = classroomId;
+        _floatTargetClassroomName = classroomName;
+        _isFloatModalOpen = true;
+        _loadingFloatTeachers = true;
+        _availableFloatTeachers.Clear();
+
+        try
+        {
+            if (Guid.TryParse(_selectedBranchId, out var bId))
+            {
+                var overview = await StaffRosterService.GetRosterOverviewAsync(bId, DateTime.Today);
+                _availableFloatTeachers = overview.AvailableFloatTeachers ?? new List<TeacherShiftItem>();
+            }
+        }
+        catch (Exception ex)
+        {
+            await NotificationService.ShowErrorAsync($"Could not load float teachers: {ex.Message}");
+        }
+        finally
+        {
+            _loadingFloatTeachers = false;
+        }
+    }
+
+    private async Task DispatchFloatTeacherAsync(Guid teacherId, string teacherName)
+    {
+        if (_dispatchingFloat) return;
+        _dispatchingFloat = true;
+        try
+        {
+            await StaffRosterService.DispatchFloatTeacherAsync(teacherId, _floatTargetClassroomId);
+            _isFloatModalOpen = false;
+            await NotificationService.ShowSuccessAsync($"Dispatched {teacherName} to {_floatTargetClassroomName}.");
+            await RefreshBoardAsync();
+        }
+        catch (Exception ex)
+        {
+            await NotificationService.ShowErrorAsync($"Dispatch failed: {ex.Message}");
+        }
+        finally
+        {
+            _dispatchingFloat = false;
+        }
     }
 
     private async Task HandleOpenBranchDayAsync()

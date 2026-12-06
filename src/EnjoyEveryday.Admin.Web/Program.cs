@@ -6,7 +6,10 @@ using EnjoyEveryday.Admin.Web.Components;
 using EnjoyEveryday.Admin.Web.Endpoints;
 using Microsoft.FluentUI.AspNetCore.Components;
 using EnjoyEveryday.UI.Shared;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
@@ -25,6 +28,37 @@ builder.Services.AddFluentUIComponents();
 builder.Services.AddHttpClient();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddCascadingAuthenticationState();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+    {
+        var path = ctx.Request.Path.Value ?? string.Empty;
+        if (HttpMethods.IsPost(ctx.Request.Method) &&
+            (path.StartsWith("/auth/", StringComparison.OrdinalIgnoreCase) ||
+             path.StartsWith("/login", StringComparison.OrdinalIgnoreCase) ||
+             path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)))
+        {
+            var key = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+        }
+        return RateLimitPartition.GetNoLimiter("unlimited");
+    });
+});
+
+var dpKeysPath = builder.Configuration["DataProtection:KeysPath"]
+    ?? Environment.GetEnvironmentVariable("DATA_PROTECTION_KEYS_PATH")
+    ?? Path.Combine(builder.Environment.ContentRootPath, ".dataprotection-keys");
+Directory.CreateDirectory(dpKeysPath);
+builder.Services.AddDataProtection()
+    .SetApplicationName("EnjoyEveryday")
+    .PersistKeysToFileSystem(new DirectoryInfo(dpKeysPath));
 
 // Enable Brotli & Gzip Response Compression for fast asset transfers
 builder.Services.AddResponseCompression(options =>
@@ -123,6 +157,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

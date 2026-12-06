@@ -1,0 +1,94 @@
+@namespace EnjoyEveryday.Daycare.Web.Components.Pages
+
+<div class="board-card compliance-signoff-card" style="margin-top: 16px;">
+    <div class="card-header-flex">
+        <div>
+            <h3 class="card-title">Daily Compliance &amp; Licensing Sign-Off</h3>
+            <p class="card-subtitle">Live readiness across attendance, statutory ratios, and classroom closure</p>
+        </div>
+        <div class="card-header-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="/management/safety-compliance" class="btn secondary btn-xs">Safety &amp; Drills</a>
+            <button type="button" class="btn primary btn-xs" @onclick="OnOpenEndOfDay">
+                End-of-Day Sign-Off →
+            </button>
+        </div>
+    </div>
+
+    <div class="compliance-checklist-grid">
+        <div class="compliance-pill @(PendingAttendanceCount == 0 ? "ok" : "warn")">
+            <span class="compliance-dot"></span>
+            <div>
+                <div class="compliance-title">Attendance Verified</div>
+                <div class="compliance-meta">@(PendingAttendanceCount == 0 ? "100% confirmed" : $"{PendingAttendanceCount} expected not arrived")</div>
+            </div>
+        </div>
+        <div class="compliance-pill @(UnderstaffedRoomsCount == 0 ? "ok" : "warn")">
+            <span class="compliance-dot"></span>
+            <div>
+                <div class="compliance-title">Statutory Ratios</div>
+                <div class="compliance-meta">@(UnderstaffedRoomsCount == 0 ? "All rooms compliant" : $"{UnderstaffedRoomsCount} room(s) understaffed")</div>
+            </div>
+        </div>
+        <div class="compliance-pill @(OpenRoomsCount == 0 ? "ok" : "info")">
+            <span class="compliance-dot"></span>
+            <div>
+                <div class="compliance-title">Classroom Closure</div>
+                <div class="compliance-meta">@OpenRoomsCount open · @ClosedRoomsCount closed (of @TotalRoomsCount)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .compliance-checklist-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+    .compliance-pill {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: var(--radius-sm, 6px);
+        border: 1px solid var(--border, #e2e6de);
+        background: var(--surface-soft, #f4f6f2);
+    }
+
+    .compliance-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 9999px;
+        flex-shrink: 0;
+        background: var(--accent, #557c6c);
+    }
+
+    .compliance-pill.ok .compliance-dot { background: var(--color-success, #38a169); }
+    .compliance-pill.warn {
+        background: var(--color-warning-bg, #fff0c2);
+        border-color: var(--color-warning-border, #fed7aa);
+    }
+    .compliance-pill.warn .compliance-dot { background: var(--color-warning, #c05621); }
+
+    .compliance-title {
+        font-size: 12.5px;
+        font-weight: 750;
+        color: var(--text, #24332c);
+    }
+
+    .compliance-meta {
+        font-size: 11.5px;
+        color: var(--muted, #637269);
+    }
+</style>
+
+@code {
+    [Parameter] public int PendingAttendanceCount { get; set; }
+    [Parameter] public int UnderstaffedRoomsCount { get; set; }
+    [Parameter] public int OpenRoomsCount { get; set; }
+    [Parameter] public int ClosedRoomsCount { get; set; }
+    [Parameter] public int TotalRoomsCount { get; set; }
+    [Parameter] public EventCallback OnOpenEndOfDay { get; set; }
+}
