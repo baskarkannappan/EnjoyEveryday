@@ -88,7 +88,7 @@ public partial class ActiveSessionModal
     
     private string GetStarStyle(int starValue)
     {
-        var color = _stars >= starValue ? "#f5a623" : "#e4e7df";
+        var color = _stars >= starValue ? "#f5a623" : "var(--border, #e4e7df)";
         return $"cursor: pointer; font-size: 24px; color: {color};";
     }
 

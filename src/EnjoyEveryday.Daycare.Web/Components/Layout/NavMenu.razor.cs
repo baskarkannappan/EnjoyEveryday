@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -452,7 +452,7 @@ public partial class NavMenu
     [
         new("t_workspace", "Today", new Icons.Regular.Size20.WeatherSunny(), "#b47836",
         [
-            new("/", "My Dashboard", new Icons.Regular.Size20.WeatherSunny(), "#31523c", MatchAll: true, CheckBranchLock: true),
+            new("/", "My Dashboard", new Icons.Regular.Size20.WeatherSunny(), "var(--accent-dark, #31523c)", MatchAll: true, CheckBranchLock: true),
             new("/today-activities", "Today's Schedule", new Icons.Regular.Size20.CalendarMonth(), "#d97706", CheckBranchLock: true),
             new("/notifications", "Notifications", new Icons.Regular.Size20.Alert(), "#f59e0b")
         ]),
@@ -474,7 +474,7 @@ public partial class NavMenu
         ]),
         new("t_care", "Comms & Safety", new Icons.Regular.Size20.Chat(), "#1e6091",
         [
-            new("/classroom-messages", "Parent Chat", new Icons.Regular.Size20.Chat(), "#31523c", BadgeKey: "chat"),
+            new("/classroom-messages", "Parent Chat", new Icons.Regular.Size20.Chat(), "var(--accent-dark, #31523c)", BadgeKey: "chat"),
             new("/announcements", "Announcements", new Icons.Regular.Size20.Megaphone(), "#ea580c"),
             new("", "Safety & Emergency", new Icons.Regular.Size20.Shield(), "#dc2626", SubmenuKey: "t_safety", SubItems:
             [
@@ -485,9 +485,9 @@ public partial class NavMenu
         new("t_account", "Account", new Icons.Regular.Size20.Person(), "#5c4a72",
         [
             new("/profile", "My Profile", new Icons.Regular.Size20.Person(), "#6366f1"),
-            new("/organization/branch-info", "Campus Info", new Icons.Regular.Size20.Building(), "#52745e"),
+            new("/organization/branch-info", "Campus Info", new Icons.Regular.Size20.Building(), "var(--accent, #52745e)"),
             new("/support", "Help & Support", new Icons.Regular.Size20.QuestionCircle(), "#0ea5e9"),
-            new("/version", "Version", new Icons.Regular.Size20.Info(), "#52745e")
+            new("/version", "Version", new Icons.Regular.Size20.Info(), "var(--accent, #52745e)")
         ])
     ];
 
@@ -495,7 +495,7 @@ public partial class NavMenu
     [
         new("lt_workspace", "Today", new Icons.Regular.Size20.WeatherSunny(), "#b47836",
         [
-            new("/", "My Dashboard", new Icons.Regular.Size20.WeatherSunny(), "#31523c", MatchAll: true, CheckBranchLock: true),
+            new("/", "My Dashboard", new Icons.Regular.Size20.WeatherSunny(), "var(--accent-dark, #31523c)", MatchAll: true, CheckBranchLock: true),
             new("/today-activities", "Today's Schedule", new Icons.Regular.Size20.CalendarMonth(), "#d97706", CheckBranchLock: true),
             new("/notifications", "Notifications", new Icons.Regular.Size20.Alert(), "#f59e0b")
         ]),
@@ -526,7 +526,7 @@ public partial class NavMenu
         ]),
         new("lt_family", "Comms & Safety", new Icons.Regular.Size20.Chat(), "#1e6091",
         [
-            new("/classroom-messages", "Parent Chat", new Icons.Regular.Size20.Chat(), "#31523c", BadgeKey: "chat"),
+            new("/classroom-messages", "Parent Chat", new Icons.Regular.Size20.Chat(), "var(--accent-dark, #31523c)", BadgeKey: "chat"),
             new("/announcements", "Announcements", new Icons.Regular.Size20.Megaphone(), "#ea580c"),
             new("", "Safety & Emergency", new Icons.Regular.Size20.Shield(), "#dc2626", SubmenuKey: "lt_safety", SubItems:
             [
@@ -537,34 +537,34 @@ public partial class NavMenu
         new("lt_account", "Account", new Icons.Regular.Size20.Person(), "#5c4a72",
         [
             new("/profile", "My Profile", new Icons.Regular.Size20.Person(), "#6366f1"),
-            new("/organization/branch-info", "Campus Info", new Icons.Regular.Size20.Building(), "#52745e"),
+            new("/organization/branch-info", "Campus Info", new Icons.Regular.Size20.Building(), "var(--accent, #52745e)"),
             new("/support", "Help & Support", new Icons.Regular.Size20.QuestionCircle(), "#0ea5e9"),
-            new("/version", "Version", new Icons.Regular.Size20.Info(), "#52745e")
+            new("/version", "Version", new Icons.Regular.Size20.Info(), "var(--accent, #52745e)")
         ])
     ];
 
     private static readonly IReadOnlyList<NavGroupConfig> BranchAdminNavGroups =
     [
-        new("ba_workspace", "Today", new Icons.Regular.Size20.Board(), "#31523c",
+        new("ba_workspace", "Today", new Icons.Regular.Size20.Board(), "var(--accent-dark, #31523c)",
         [
-            new("/", "Branch Dashboard", new Icons.Regular.Size20.Board(), "#31523c", MatchAll: true),
+            new("/", "Branch Dashboard", new Icons.Regular.Size20.Board(), "var(--accent-dark, #31523c)", MatchAll: true),
             new("/today-activities", "Today's Live", new Icons.Regular.Size20.WeatherSunny(), "#d97706"),
             new("/notifications", "Notifications", new Icons.Regular.Size20.Alert(), "#f59e0b")
         ]),
-        new("ba_branch", "Branch & Staff", new Icons.Regular.Size20.Building(), "#31523c",
+        new("ba_branch", "Branch & Staff", new Icons.Regular.Size20.Building(), "var(--accent-dark, #31523c)",
         [
             new("/classrooms", "Classrooms", new Icons.Regular.Size20.Building(), "#d97706"),
             new("/management/roster", "Staff Roster", new Icons.Regular.Size20.PersonCall(), "#dc2626"),
             new("/teachers", "Teachers", new Icons.Regular.Size20.Person(), "#4f46e5"),
             new("/users-by-role", "Role Assignments", new Icons.Regular.Size20.PeopleTeam(), "#4f46e5"),
             new("/organization/branches", "Branch Settings", new Icons.Regular.Size20.Settings(), "#4b5563"),
-            new("/organization/profile-customizer", "Customize Profile", new Icons.Regular.Size20.Edit(), "#52745e"),
+            new("/organization/profile-customizer", "Customize Profile", new Icons.Regular.Size20.Edit(), "var(--accent, #52745e)"),
             new("/organization/branch-info", "Campus Info", new Icons.Regular.Size20.Building(), "#059669")
         ]),
         new("ba_people", "People & Admissions", new Icons.Regular.Size20.PeopleTeam(), "#2b5c8f",
         [
             new("/children", "Children", new Icons.Regular.Size20.PersonAvailable(), "#059669"),
-            new("/organization/inquiries", "Inquiries", new Icons.Regular.Size20.Mail(), "#31523c"),
+            new("/organization/inquiries", "Inquiries", new Icons.Regular.Size20.Mail(), "var(--accent-dark, #31523c)"),
             new("", "Admissions", new Icons.Regular.Size20.CalendarAdd(), "#0284c7", SubmenuKey: "ba_admissions", SubItems:
             [
                 new("/enrollment?action=new-inquiry", "New Inquiry"),
@@ -603,7 +603,7 @@ public partial class NavMenu
         ]),
         new("ba_family", "Comms", new Icons.Regular.Size20.Chat(), "#1e6091",
         [
-            new("/classroom-messages", "Parent Chat", new Icons.Regular.Size20.Chat(), "#31523c", BadgeKey: "chat"),
+            new("/classroom-messages", "Parent Chat", new Icons.Regular.Size20.Chat(), "var(--accent-dark, #31523c)", BadgeKey: "chat"),
             new("/announcements", "Announcements", new Icons.Regular.Size20.Megaphone(), "#ea580c")
         ]),
         new("ba_reports", "Reports & Account", new Icons.Regular.Size20.BrainCircuit(), "#7c3aed",
@@ -612,21 +612,21 @@ public partial class NavMenu
             new("/attendance/monthly", "Monthly Attendance", new Icons.Regular.Size20.CalendarMonth(), "#0284c7"),
             new("/profile", "My Profile", new Icons.Regular.Size20.Person(), "#6366f1"),
             new("/support", "Help & Support", new Icons.Regular.Size20.QuestionCircle(), "#0ea5e9"),
-            new("/version", "Version", new Icons.Regular.Size20.Info(), "#52745e")
+            new("/version", "Version", new Icons.Regular.Size20.Info(), "var(--accent, #52745e)")
         ])
     ];
 
     private static readonly IReadOnlyList<NavGroupConfig> OrgAdminNavGroups =
     [
-        new("org_workspace", "Today", new Icons.Regular.Size20.Board(), "#31523c",
+        new("org_workspace", "Today", new Icons.Regular.Size20.Board(), "var(--accent-dark, #31523c)",
         [
-            new("/", "Dashboard", new Icons.Regular.Size20.Board(), "#31523c", MatchAll: true),
+            new("/", "Dashboard", new Icons.Regular.Size20.Board(), "var(--accent-dark, #31523c)", MatchAll: true),
             new("/insights", "Org Overview", new Icons.Regular.Size20.BrainCircuit(), "#7c3aed"),
             new("/notifications", "Notifications", new Icons.Regular.Size20.Alert(), "#f59e0b")
         ]),
         new("org_mgmt", "Org", new Icons.Regular.Size20.Building(), "#2b5c8f",
         [
-            new("/organization/profile", "Org Profile", new Icons.Regular.Size20.Building(), "#31523c"),
+            new("/organization/profile", "Org Profile", new Icons.Regular.Size20.Building(), "var(--accent-dark, #31523c)"),
             new("", "Branches", new Icons.Regular.Size20.Building(), "#4f46e5", SubmenuKey: "org_branches", SubItems:
             [
                 new("/organization/branches", "All Branches"),
@@ -643,7 +643,7 @@ public partial class NavMenu
         new("org_people", "People & Admissions", new Icons.Regular.Size20.PersonAvailable(), "#059669",
         [
             new("/children", "Children & Families", new Icons.Regular.Size20.PersonAvailable(), "#059669"),
-            new("/organization/inquiries", "Inquiries", new Icons.Regular.Size20.Mail(), "#31523c"),
+            new("/organization/inquiries", "Inquiries", new Icons.Regular.Size20.Mail(), "var(--accent-dark, #31523c)"),
             new("", "Admissions", new Icons.Regular.Size20.CalendarAdd(), "#0284c7", SubmenuKey: "org_admissions", SubItems:
             [
                 new("/enrollment?action=new-inquiry", "New Inquiry"),
@@ -677,7 +677,7 @@ public partial class NavMenu
         ]),
         new("org_family", "Comms", new Icons.Regular.Size20.Chat(), "#1e6091",
         [
-            new("/classroom-messages", "Parent Chat", new Icons.Regular.Size20.Chat(), "#31523c", BadgeKey: "chat"),
+            new("/classroom-messages", "Parent Chat", new Icons.Regular.Size20.Chat(), "var(--accent-dark, #31523c)", BadgeKey: "chat"),
             new("/announcements", "Announcements", new Icons.Regular.Size20.Megaphone(), "#ea580c"),
             new("/stories", "Family Stories", new Icons.Regular.Size20.Chat(), "#0284c7")
         ]),
@@ -685,19 +685,19 @@ public partial class NavMenu
         [
             new("/management/billing", "Parent Billing", new Icons.Regular.Size20.Receipt(), "#059669"),
             new("/management/fee-reports", "Fee Reports", new Icons.Regular.Size20.DataTrending(), "#059669"),
-            new("/management/payment-gateway", "Payment Gateway", new Icons.Regular.Size20.Payment(), "#31523c", RequiresOrgAdmin: true),
-            new("/management/platform-billing", "Platform Billing", new Icons.Regular.Size20.Building(), "#52745e", RequiresOrgAdmin: true),
-            new("/management/subscription", "Subscription", new Icons.Regular.Size20.Ribbon(), "#31523c", RequiresOrgAdmin: true),
+            new("/management/payment-gateway", "Payment Gateway", new Icons.Regular.Size20.Payment(), "var(--accent-dark, #31523c)", RequiresOrgAdmin: true),
+            new("/management/platform-billing", "Platform Billing", new Icons.Regular.Size20.Building(), "var(--accent, #52745e)", RequiresOrgAdmin: true),
+            new("/management/subscription", "Subscription", new Icons.Regular.Size20.Ribbon(), "var(--accent-dark, #31523c)", RequiresOrgAdmin: true),
             new("/billing/reports", "Financial Reports", new Icons.Regular.Size20.ChartMultiple(), "#0891b2"),
             new("/audit", "Audit Book", new Icons.Regular.Size20.Book(), "#475569"),
             new("/organization/settings", "Org Settings", new Icons.Regular.Size20.Settings(), "#4b5563"),
-            new("/organization/profile-customizer", "Customize Profile", new Icons.Regular.Size20.Edit(), "#52745e"),
+            new("/organization/profile-customizer", "Customize Profile", new Icons.Regular.Size20.Edit(), "var(--accent, #52745e)"),
             new("/organization/branch-info", "Campus Info", new Icons.Regular.Size20.Building(), "#059669"),
             new("/organization/storage-metrics", "Storage & Media", new Icons.Regular.Size20.Storage(), "#0d9488"),
             new("/settings/ai-agents", "AI Agents", new Icons.Regular.Size20.Bot(), "#7c3aed"),
             new("/profile", "My Profile", new Icons.Regular.Size20.Person(), "#6366f1"),
             new("/support", "Help & Support", new Icons.Regular.Size20.QuestionCircle(), "#0ea5e9"),
-            new("/version", "Version", new Icons.Regular.Size20.Info(), "#52745e")
+            new("/version", "Version", new Icons.Regular.Size20.Info(), "var(--accent, #52745e)")
         ])
     ];
 }

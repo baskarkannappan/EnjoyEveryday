@@ -166,13 +166,22 @@ az storage account create `
 # Retrieve storage connection string
 $STORAGE_CONN = az storage account show-connection-string --name stenjoyeverydayprod --resource-group rg-enjoyeveryday-prod --query connectionString -o tsv
 
+# Create the media blob container expected by appsettings.json (AzureBlob:ContainerName)
+az storage container create --name enjoyeveryday-media --connection-string "$STORAGE_CONN"
+
+# Create Azure Communication Services + Email resource (for transactional emails)
+az communication create --name acs-enjoyeveryday-prod --resource-group rg-enjoyeveryday-prod --location global --data-location India
+$ACS_CONN = az communication list-key --name acs-enjoyeveryday-prod --resource-group rg-enjoyeveryday-prod --query primaryConnectionString -o tsv
+
 # 3. Store Database Connection String (Note Port 6432 for PgBouncer)
 az keyvault secret set --vault-name kv-enjoyeveryday-prod --name "DbConnectionString" `
   --value "Host=psql-enjoyeveryday-prod.postgres.database.azure.com;Port=6432;Database=enjoyeveryday;Username=pgadmin;Password=<SECURE_DB_PASSWORD>;SSL Mode=Require;Trust Server Certificate=true;"
 
-# 4. Store Storage Connection String
+# 4. Store Storage & ACS Connection Strings
 az keyvault secret set --vault-name kv-enjoyeveryday-prod --name "StorageConnectionString" `
   --value "$STORAGE_CONN"
+az keyvault secret set --vault-name kv-enjoyeveryday-prod --name "AcsConnectionString" `
+  --value "$ACS_CONN"
 ```
 
 ---
@@ -224,12 +233,15 @@ foreach ($app in $apps) {
     az role assignment create --role "Key Vault Secrets User" --assignee-object-id $PRINCIPAL_ID --assignee-principal-type ServicePrincipal --scope $KV_ID
 }
 
-# 4. Set Key Vault Reference Configuration Keys on Apps
+# 4. Set Key Vault Reference Configuration Keys on Apps (matches appsettings.json sections)
 foreach ($app in $apps) {
     az webapp config appsettings set --resource-group rg-enjoyeveryday-prod --name $app --settings `
       ASPNETCORE_ENVIRONMENT="Production" `
       ConnectionStrings__DefaultConnection="@Microsoft.KeyVault(VaultName=kv-enjoyeveryday-prod;SecretName=DbConnectionString)" `
-      Azure__StorageConnectionString="@Microsoft.KeyVault(VaultName=kv-enjoyeveryday-prod;SecretName=StorageConnectionString)"
+      AzureBlob__ConnectionString="@Microsoft.KeyVault(VaultName=kv-enjoyeveryday-prod;SecretName=StorageConnectionString)" `
+      AzureBlob__ContainerName="enjoyeveryday-media" `
+      AzureCommunicationServices__ConnectionString="@Microsoft.KeyVault(VaultName=kv-enjoyeveryday-prod;SecretName=AcsConnectionString)" `
+      AzureCommunicationServices__SenderAddress="<YOUR_VERIFIED_ACS_SENDER_ADDRESS>"
 }
 ```
 

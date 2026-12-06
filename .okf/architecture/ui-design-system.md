@@ -139,6 +139,18 @@ To eliminate inconsistent font families, oversized headings, illegible micro-tex
 * **Forced Colors Mode & Theme Compliance**: `@media (forced-colors: active)` in `ee-foundation.css` provides system-color fallbacks (`Highlight`, `CanvasText`, `ButtonText`) for focus rings, cards, dialogs, and primary controls; all portals are free of prohibited generic Tailwind blues (`#2563eb`, `#1d4ed8`, `#3b82f6`).
 * **Cross-Portal Semantic Module Accents (`--mod-accent`)**: `ee-foundation.css` defines `--mod-accent`, `--mod-accent-dark`, and `--mod-accent-soft` across all three portals (`Daycare.Web`, `Parent.Web`, `Admin.Web`) via module selectors (`:has(...)` and `[data-module="planning|attendance|admissions|billing|safety|dailycare"]`), driving `.hero` accent borders, `.eyebrow` labels, primary buttons, and active tabs.
 
+## 12. Runtime Theme Switching (`Sage`, `Slate`, `Clay`, `Fjord`)
+Users across all three portals (`Daycare.Web`, `Admin.Web`, `Parent.Web`) can switch themes at runtime without reloading:
+* **Themes**:
+  * **Scandinavian Sage (`scandinavian`, default)**: Warm `#f7f8f5` canvas, `#557c6c` / `#263c35` forest sage accents, flat `2px` card radius (`ee-foundation.css`).
+  * **Slate & Teal Operations (`slate-teal`)**: Misty slate `#e7edef` canvas, deep charcoal-teal `#182729` header/active nav/primary buttons, `#14919b` teal accents, `12px` card radius, and tabular numbers (`src/EnjoyEveryday.UI.Shared/wwwroot/css/ee-theme-slate-teal.css`, activated via `html[data-theme="slate-teal"]`).
+  * **Terracotta & Warm Linen (`terracotta`)**: Warm linen `#f6f1ea` canvas, ivory `#fffdf9` cards, espresso clay `#4a2c22` header/buttons, terracotta `#b85d43` accents, `10px` card radius (`src/EnjoyEveryday.UI.Shared/wwwroot/css/ee-theme-terracotta.css`, activated via `html[data-theme="terracotta"]`).
+  * **Nordic Fjord & Honey Ochre (`fjord`)**: Coastal mist `#eef2f6` canvas, fjord navy `#1d3549` header/buttons, steel-cerulean `#2d6a8e` accents, honey ochre `#c88a23` warm highlights, `8px` card radius (`src/EnjoyEveryday.UI.Shared/wwwroot/css/ee-theme-fjord.css`, activated via `html[data-theme="fjord"]`).
+* **Persistence & Zero-FOUC Boot**: `src/EnjoyEveryday.UI.Shared/wwwroot/js/ee-theme.js` exposes `window.eeTheme` (`get`, `set`, `toggle`), persists the selection in `localStorage` (`ee-theme`), and syncs across tabs via `storage` events. Each portal's `App.razor` runs an inline `<head>` script to apply `data-theme` before first paint.
+* **UI Switcher**: `src/EnjoyEveryday.UI.Shared/Components/ThemeSwitcher.razor` is mounted in the sidebar footer of `NavMenu.razor` across `Daycare.Web`, `Admin.Web`, and `Parent.Web`.
+* **Cross-Portal Tokenization**: All shared `.css` / `.razor.css` stylesheets, Razor `<style>` blocks, inline `style="..."` attributes, and `<FluentIcon CustomColor="...">` bindings across `UI.Shared`, `Daycare.Web`, `Admin.Web`, and `Parent.Web` reference `var(--<token>, <sage-fallback>)` so every page, modal, table, card, and navigation element switches cleanly between **Sage** and **Slate & Teal**.
+
+
 
 
 

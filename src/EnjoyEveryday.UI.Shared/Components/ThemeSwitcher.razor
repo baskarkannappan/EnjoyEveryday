@@ -1,0 +1,77 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+
+<div class="ee-theme-switcher" role="group" aria-label="Theme">
+    <span class="ee-theme-label">Theme</span>
+    <div class="ee-theme-pills">
+        <button type="button"
+                class="ee-theme-btn @(_activeTheme == "scandinavian" ? "active" : "")"
+                title="Scandinavian Sage (Default)"
+                aria-pressed="@(_activeTheme == "scandinavian" ? "true" : "false")"
+                @onclick='() => SetThemeAsync("scandinavian")'>
+            <span class="ee-swatch ee-swatch-sage" aria-hidden="true"></span>
+            <span>Sage</span>
+        </button>
+        <button type="button"
+                class="ee-theme-btn @(_activeTheme == "slate-teal" ? "active" : "")"
+                title="Slate & Teal Operations"
+                aria-pressed="@(_activeTheme == "slate-teal" ? "true" : "false")"
+                @onclick='() => SetThemeAsync("slate-teal")'>
+            <span class="ee-swatch ee-swatch-slate" aria-hidden="true"></span>
+            <span>Slate</span>
+        </button>
+        <button type="button"
+                class="ee-theme-btn @(_activeTheme == "terracotta" ? "active" : "")"
+                title="Terracotta & Warm Linen"
+                aria-pressed="@(_activeTheme == "terracotta" ? "true" : "false")"
+                @onclick='() => SetThemeAsync("terracotta")'>
+            <span class="ee-swatch ee-swatch-clay" aria-hidden="true"></span>
+            <span>Clay</span>
+        </button>
+        <button type="button"
+                class="ee-theme-btn @(_activeTheme == "fjord" ? "active" : "")"
+                title="Nordic Fjord & Ochre"
+                aria-pressed="@(_activeTheme == "fjord" ? "true" : "false")"
+                @onclick='() => SetThemeAsync("fjord")'>
+            <span class="ee-swatch ee-swatch-fjord" aria-hidden="true"></span>
+            <span>Fjord</span>
+        </button>
+    </div>
+</div>
+
+@code {
+    private string _activeTheme = "scandinavian";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var current = await JS.InvokeAsync<string>("eeTheme.get");
+                if (!string.IsNullOrWhiteSpace(current) && current != _activeTheme)
+                {
+                    _activeTheme = current;
+                    StateHasChanged();
+                }
+            }
+            catch
+            {
+                // Ignore JS interop errors during prerender/disconnect
+            }
+        }
+    }
+
+    private async Task SetThemeAsync(string theme)
+    {
+        _activeTheme = theme;
+        try
+        {
+            await JS.InvokeVoidAsync("eeTheme.set", theme);
+        }
+        catch
+        {
+            // Ignore JS interop errors
+        }
+    }
+}
