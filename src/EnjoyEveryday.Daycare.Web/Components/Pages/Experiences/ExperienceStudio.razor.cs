@@ -209,10 +209,10 @@ public partial class ExperienceStudio
     private string GetDiagnosticsAccentColor() => _diagnosticsStatusType switch
     {
         "connecting" => "#d97706",
-        "success" => "#31523c",
+        "success" => "var(--accent-dark, #31523c)",
         "fallback" => "#b45309",
         "error" => "#9b2c2c",
-        _ => "#557c6c"
+        _ => "var(--accent, #557c6c)"
     };
 
     private async Task ApplySuggestion(ExperienceFullData suggestion)

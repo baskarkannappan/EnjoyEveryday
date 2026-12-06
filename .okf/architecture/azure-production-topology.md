@@ -60,3 +60,4 @@ Resource Group: rg-enjoyeveryday-prod
 2. **Automated Recovery**: If a container crashes, Container Apps automatically restarts a fresh container in seconds.
 3. **Automated DB Backups**: Azure performs continuous automated backups with 7-day point-in-time recovery at no extra cost.
 4. **Seamless Upgrades**: GitHub Actions updates the container image tag with one command (`az containerapp update`). Rollbacks can be performed in 1 click via Azure Portal revision history.
+5. **One-Command Provisioning**: Use [scripts/azure-provision.ps1](file:///c:/MyDrive/ProjectDrive/EnjoyEveryDay/scripts/azure-provision.ps1) on a new Azure account to create the Resource Group, PostgreSQL (`B1ms` + PgBouncer), Storage Account (`enjoyeveryday-media`), Azure Communication Services (with Azure-managed email domain), Key Vault, and all 5 Container Apps wired to `appsettings.json` keys (`AzureBlob__*`, `AzureCommunicationServices__*`, `AiAgent__*`).
