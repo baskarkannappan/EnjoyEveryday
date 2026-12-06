@@ -155,6 +155,7 @@ builder.Services.AddScoped<EnjoyEveryday.Daycare.Web.Services.IUserViewPreferenc
 builder.Services.AddScoped<EnjoyEveryday.Daycare.Web.Services.IBranchOperationalUiGuard, EnjoyEveryday.Daycare.Web.Services.BranchOperationalUiGuard>();
 builder.Services.AddHostedService<EnjoyEveryday.Daycare.Web.Services.DaycareEndOfDayBackgroundService>();
 builder.Services.AddHostedService<EnjoyEveryday.Daycare.Web.Services.MonthlyTuitionBillingBackgroundService>();
+builder.Services.AddHostedService<EnjoyEveryday.Daycare.Web.Services.DatabaseRetentionAndBackupVerificationService>();
 
 var app = builder.Build();
 

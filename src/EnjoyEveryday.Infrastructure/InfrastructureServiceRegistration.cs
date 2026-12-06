@@ -7,6 +7,7 @@ using EnjoyEveryday.Shared.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace EnjoyEveryday.Infrastructure;
 
@@ -25,9 +26,14 @@ public static class InfrastructureServiceRegistration
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is required.");
 
-        var factory = new NpgsqlConnectionFactory(connectionString);
-        services.AddSingleton(factory.DataSource);
-        services.AddSingleton<IDbConnectionFactory>(factory);
+        var slowQueryMs = configuration.GetValue<long?>("Database:SlowQueryThresholdMs") ?? 250;
+        var baseFactory = new NpgsqlConnectionFactory(connectionString, null, slowQueryMs);
+        services.AddSingleton(baseFactory.DataSource);
+        services.AddSingleton<IDbConnectionFactory>(sp =>
+            new NpgsqlConnectionFactory(
+                connectionString,
+                sp.GetService<ILoggerFactory>()?.CreateLogger<NpgsqlConnectionFactory>(),
+                slowQueryMs));
         services.AddScoped<IDbUnitOfWork, DbUnitOfWork>();
 
         // System Deployment Configuration

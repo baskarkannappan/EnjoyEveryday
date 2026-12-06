@@ -1,5 +1,6 @@
 using System.Data;
 using EnjoyEveryday.Shared.Data;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace EnjoyEveryday.Infrastructure.Data;
@@ -12,10 +13,17 @@ public class NpgsqlConnectionFactory : IDbConnectionFactory, IAsyncDisposable, I
 {
     private readonly NpgsqlDataSource _dataSource;
     private readonly bool _ownsDataSource;
+    private readonly ILogger<NpgsqlConnectionFactory>? _logger;
+    private readonly long _slowQueryThresholdMs;
 
-    public NpgsqlConnectionFactory(string connectionString)
+    public NpgsqlConnectionFactory(
+        string connectionString,
+        ILogger<NpgsqlConnectionFactory>? logger = null,
+        long slowQueryThresholdMs = 250)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        _logger = logger;
+        _slowQueryThresholdMs = slowQueryThresholdMs;
 
         var builder = new NpgsqlDataSourceBuilder(connectionString);
 
@@ -55,7 +63,10 @@ public class NpgsqlConnectionFactory : IDbConnectionFactory, IAsyncDisposable, I
     /// </summary>
     public async Task<IDbConnection> CreateConnectionAsync(CancellationToken cancellationToken = default)
     {
-        return await _dataSource.OpenConnectionAsync(cancellationToken);
+        var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        return _logger != null
+            ? new SlowQueryLoggingDbConnection(conn, _logger, _slowQueryThresholdMs)
+            : conn;
     }
 
     public void Dispose()

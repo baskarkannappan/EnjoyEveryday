@@ -12,6 +12,7 @@
 @using Icons = Microsoft.FluentUI.AspNetCore.Components.Icons
 
 @inject IDaycareOperationsBoardService OperationsBoardService
+@inject IStaffRosterService StaffRosterService
 @inject BranchService BranchService
 @inject IDailyOperationsService DailyOpsService
 @inject ExecutionService ExecutionService
@@ -172,6 +173,29 @@
         }
 
         <!-- ================= SECTION B: SNAPSHOT METRICS ================= -->
+        var localTime = TimeProvider.GetLocalNow().TimeOfDay;
+        var showMorningCutoff = localTime >= new TimeSpan(10, 0, 0) && _board.ExpectedNotArrivedCount > 0;
+        var showEveningCutoff = localTime >= new TimeSpan(18, 0, 0) && (_branchOpsStatus?.OpenClassrooms ?? 0) > 0;
+        @if (showMorningCutoff || showEveningCutoff)
+        {
+            <div class="cutoff-alerts-strip" role="status">
+                @if (showMorningCutoff)
+                {
+                    <div class="cutoff-alert-item">
+                        <span>⏰ <strong>10:00 AM Check-In Cutoff:</strong> @_board.ExpectedNotArrivedCount expected child(ren) not yet marked arrived.</span>
+                        <a href="/attendance" class="btn secondary btn-xs">Review Attendance →</a>
+                    </div>
+                }
+                @if (showEveningCutoff)
+                {
+                    <div class="cutoff-alert-item">
+                        <span>🌙 <strong>Evening Closure Window:</strong> @_branchOpsStatus!.OpenClassrooms classroom(s) still open.</span>
+                        <button type="button" class="btn primary btn-xs" @onclick="() => _isEndOfDayModalOpen = true">Open Sign-Off →</button>
+                    </div>
+                }
+            </div>
+        }
+
         <BranchOnboardingFunnelCard
             BranchName="@(_activeBranch?.Name ?? "Selected Branch")"
             TotalClassrooms="@(_branchOpsStatus?.TotalClassrooms ?? 0)"
@@ -653,6 +677,10 @@
                                     <div class="room-mini-actions">
                                         <a href="/management/attendance" class="room-action-link">Attendance &rarr;</a>
                                         <a href="/daily-care" class="room-action-link">Daily Care &rarr;</a>
+                                        @if (room.IsUnderstaffed)
+                                        {
+                                            <button type="button" class="room-action-link" @onclick="() => OpenFloatAssignModalAsync(room.ClassroomId, room.ClassroomName)">+ Assign Float</button>
+                                        }
                                     </div>
                                 </div>
                             }
@@ -744,6 +772,52 @@
 
 @* PHOTO LIGHTBOX PREVIEW *@
 <PhotoLightboxModal PhotoUrl="@_previewPhoto" OnClose="() => _previewPhoto = null" />
+
+@* FLOAT / SUBSTITUTE TEACHER 1-CLICK ASSIGNMENT MODAL *@
+@if (_isFloatModalOpen)
+{
+    <div class="modal-backdrop" @onclick="() => _isFloatModalOpen = false">
+        <div class="modal-card" style="max-width: 480px; width: 100%;" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Assign Float / Substitute Teacher</h3>
+                <button type="button" class="modal-close" @onclick="() => _isFloatModalOpen = false" aria-label="Close">✕</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 10px;">
+                <p style="margin: 0; font-size: 13px; color: var(--muted, #637269);">
+                    Dispatch an available educator to <strong>@_floatTargetClassroomName</strong> to restore ratio compliance:
+                </p>
+                @if (_loadingFloatTeachers)
+                {
+                    <div style="padding: 16px; text-align: center; color: var(--muted, #637269);">Loading available educators...</div>
+                }
+                else if (_availableFloatTeachers.Count == 0)
+                {
+                    <div style="padding: 14px; background: var(--surface-soft, #f4f6f2); border: 1px solid var(--border, #e2e6de); border-radius: var(--radius-sm, 6px); font-size: 13px;">
+                        No unassigned float educators are clocked in right now. Manage shifts in <a href="/management/roster">Staff Roster</a>.
+                    </div>
+                }
+                else
+                {
+                    @foreach (var teacher in _availableFloatTeachers)
+                    {
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--border, #e2e6de); border-radius: var(--radius-sm, 6px); background: var(--surface-soft, #f4f6f2);">
+                            <div>
+                                <div style="font-size: 13.5px; font-weight: 700; color: var(--text, #24332c);">@teacher.TeacherName</div>
+                                <div style="font-size: 12px; color: var(--muted, #637269);">@teacher.ClassroomName</div>
+                            </div>
+                            <button type="button" class="btn primary btn-xs" disabled="@_dispatchingFloat" @onclick="() => DispatchFloatTeacherAsync(teacher.TeacherId, teacher.TeacherName)">
+                                Dispatch →
+                            </button>
+                        </div>
+                    }
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn secondary" @onclick="() => _isFloatModalOpen = false">Close</button>
+            </div>
+        </div>
+    </div>
+}
 
 @* ACTIVE SESSION MODAL *@
 @if (_isSessionModalOpen)
