@@ -45,11 +45,11 @@
                         <div class="gqs-item @(isSelected ? "selected" : "") @(item.IsLocked ? "locked" : "")"
                              role="button"
                              tabindex="0"
-                             @onclick="() => SelectItem(item)"
-                             @onkeydown="e => HandleItemKeyDown(e, item)"
+                             @onclick="() => SelectItemAsync(item)"
+                             @onkeydown="e => HandleItemKeyDownAsync(e, item)"
                              @onmouseenter="() => _selectedIndex = index">
                             <span class="gqs-item-badge @(item.Kind == "Child" ? "gqs-badge-child" : "gqs-badge-page")">
-                                @(item.Kind == "Child" ? "Child" : "Page")
+                                @item.Kind
                             </span>
                             <div class="gqs-item-main">
                                 <span class="gqs-item-title">@item.Title</span>
@@ -369,7 +369,7 @@
         RebuildResults();
     }
 
-    private void HandleKeyDownAsync(KeyboardEventArgs e)
+    private async Task HandleKeyDownAsync(KeyboardEventArgs e)
     {
         if (e.Key == "Escape")
         {
@@ -389,22 +389,28 @@
         }
         else if (e.Key == "Enter")
         {
-            SelectItem(_results[_selectedIndex]);
+            await SelectItemAsync(_results[_selectedIndex]);
         }
     }
 
-    private void SelectItem(SearchResultItem item)
+    private async Task SelectItemAsync(SearchResultItem item)
     {
         if (item.IsLocked) return;
         _isOpen = false;
+        if (item.Href.StartsWith("theme:", StringComparison.Ordinal))
+        {
+            var theme = item.Href["theme:".Length..];
+            await JS.InvokeVoidAsync("eeTheme.set", theme);
+            return;
+        }
         NavigationManager.NavigateTo(item.Href);
     }
 
-    private void HandleItemKeyDown(KeyboardEventArgs e, SearchResultItem item)
+    private async Task HandleItemKeyDownAsync(KeyboardEventArgs e, SearchResultItem item)
     {
         if (e.Key is "Enter" or " ")
         {
-            SelectItem(item);
+            await SelectItemAsync(item);
         }
     }
 
@@ -451,6 +457,11 @@
                     }
                 }
             }
+            pages.Add(new SearchResultItem("Theme", "Switch Theme: Scandinavian Sage", "Appearance • Default", "theme:scandinavian", false));
+            pages.Add(new SearchResultItem("Theme", "Switch Theme: Slate & Teal", "Appearance • Operations", "theme:slate-teal", false));
+            pages.Add(new SearchResultItem("Theme", "Switch Theme: Terracotta Clay", "Appearance • Warm Linen", "theme:terracotta", false));
+            pages.Add(new SearchResultItem("Theme", "Switch Theme: Nordic Fjord", "Appearance • Coastal Classroom", "theme:fjord", false));
+
             _pageItems = pages;
 
             if (!_childrenLoaded)

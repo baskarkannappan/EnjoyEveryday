@@ -1,0 +1,128 @@
+@namespace EnjoyEveryday.Daycare.Web.Components.Pages
+
+@if (!IsSetupComplete)
+{
+    <div class="board-card onboarding-funnel-card" style="margin-bottom: 16px; border-left: 4px solid var(--accent, #557c6c);">
+        <div class="card-header-flex">
+            <div>
+                <h3 class="card-title">Branch Setup &amp; Onboarding Funnel</h3>
+                <p class="card-subtitle">Complete these steps for <strong>@BranchName</strong> so educators can run daily operations</p>
+            </div>
+            <span class="funnel-progress-pill">@CompletedSteps / 4 Ready</span>
+        </div>
+
+        <div class="funnel-steps-grid">
+            <div class="funnel-step done">
+                <span class="funnel-badge">✓</span>
+                <div>
+                    <div class="funnel-step-title">1. Branch Active</div>
+                    <div class="funnel-step-sub">@BranchName configured</div>
+                </div>
+            </div>
+
+            <a href="/organization/classrooms" class="funnel-step @(HasClassrooms ? "done" : "pending")">
+                <span class="funnel-badge">@(HasClassrooms ? "✓" : "2")</span>
+                <div>
+                    <div class="funnel-step-title">2. Add Classrooms</div>
+                    <div class="funnel-step-sub">@(HasClassrooms ? $"{TotalClassrooms} classroom(s)" : "Create rooms →")</div>
+                </div>
+            </a>
+
+            <a href="/organization/staff" class="funnel-step @(HasStaff ? "done" : "pending")">
+                <span class="funnel-badge">@(HasStaff ? "✓" : "3")</span>
+                <div>
+                    <div class="funnel-step-title">3. Assign Staff</div>
+                    <div class="funnel-step-sub">@(HasStaff ? $"{ExpectedStaffCount} educator(s)" : "Assign teachers →")</div>
+                </div>
+            </a>
+
+            <a href="/children" class="funnel-step @(HasChildren ? "done" : "pending")">
+                <span class="funnel-badge">@(HasChildren ? "✓" : "4")</span>
+                <div>
+                    <div class="funnel-step-title">4. Enroll Children</div>
+                    <div class="funnel-step-sub">@(HasChildren ? $"{ExpectedChildrenCount} enrolled" : "Add children →")</div>
+                </div>
+            </a>
+        </div>
+    </div>
+}
+
+<style>
+    .funnel-progress-pill {
+        font-size: 11.5px;
+        font-weight: 750;
+        padding: 4px 10px;
+        border-radius: var(--radius-sm, 6px);
+        background: var(--accent-light, #e6eee9);
+        color: var(--accent-dark, #31523c);
+        border: 1px solid var(--color-info-border, #c8dacd);
+    }
+
+    .funnel-steps-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+    .funnel-step {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: var(--radius-sm, 6px);
+        border: 1px solid var(--border, #e2e6de);
+        background: var(--surface-soft, #f4f6f2);
+        text-decoration: none;
+        color: var(--text, #24332c);
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .funnel-step:hover {
+        border-color: var(--accent, #557c6c);
+        background: var(--surface, #ffffff);
+    }
+
+    .funnel-badge {
+        width: 24px;
+        height: 24px;
+        border-radius: 9999px;
+        display: grid;
+        place-items: center;
+        font-size: 11.5px;
+        font-weight: 800;
+        flex-shrink: 0;
+        background: var(--surface, #ffffff);
+        border: 1px solid var(--border, #e2e6de);
+        color: var(--muted, #637269);
+    }
+
+    .funnel-step.done .funnel-badge {
+        background: var(--accent-dark, #263c35);
+        border-color: var(--accent-dark, #263c35);
+        color: #ffffff;
+    }
+
+    .funnel-step-title {
+        font-size: 12.5px;
+        font-weight: 750;
+    }
+
+    .funnel-step-sub {
+        font-size: 11.5px;
+        color: var(--muted, #637269);
+    }
+</style>
+
+@code {
+    [Parameter] public string BranchName { get; set; } = "Selected Branch";
+    [Parameter] public int TotalClassrooms { get; set; }
+    [Parameter] public int ExpectedStaffCount { get; set; }
+    [Parameter] public int ExpectedChildrenCount { get; set; }
+
+    private bool HasClassrooms => TotalClassrooms > 0;
+    private bool HasStaff => ExpectedStaffCount > 0;
+    private bool HasChildren => ExpectedChildrenCount > 0;
+    private int CompletedSteps => 1 + (HasClassrooms ? 1 : 0) + (HasStaff ? 1 : 0) + (HasChildren ? 1 : 0);
+    private bool IsSetupComplete => HasClassrooms && HasStaff && HasChildren;
+}

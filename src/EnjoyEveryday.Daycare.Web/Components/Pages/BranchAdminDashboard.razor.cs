@@ -187,6 +187,13 @@ public partial class BranchAdminDashboard
         await RefreshBoardAsync();
     }
 
+    private async Task SwitchToBranchAsync(Branch branch)
+    {
+        _selectedBranchId = branch.Id.ToString();
+        ViewPreference.SetActiveBranch(branch.Id, branch.Name);
+        await RefreshBoardAsync();
+    }
+
     private async Task HandleOpenBranchDayAsync()
     {
         if (Guid.TryParse(_selectedBranchId, out var bId))

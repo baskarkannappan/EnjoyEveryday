@@ -124,9 +124,30 @@
                                 Classroom Rhythm: <strong>@(_branchOpsStatus.OpenClassrooms)</strong> open, <strong>@(_branchOpsStatus.ClosedClassrooms)</strong> closed (out of @(_branchOpsStatus.TotalClassrooms) total classrooms).
                                 @if (_branchOpsStatus.OpenClassrooms > 0)
                                 {
-                                    <span style="color: #c05621; margin-left: 6px; font-weight: 600;">(All open rooms must be closed by teachers before closing the branch)</span>
+                                    <span style="color: var(--color-warning, #c05621); margin-left: 6px; font-weight: 600;">(All open rooms must be closed by teachers before closing the branch)</span>
                                 }
                             </div>
+                            @if (_branchOpsStatus.TotalClassrooms == 0)
+                            {
+                                <div class="empty-branch-hint">
+                                    @if (_branches.Count > 1)
+                                    {
+                                        <span><strong>0 classrooms</strong> in this branch — if your educators are in another branch, switch and open it:</span>
+                                        <span class="empty-branch-switchers">
+                                            @foreach (var other in _branches.Where(b => b.Id.ToString() != _selectedBranchId))
+                                            {
+                                                <button type="button" class="btn secondary btn-xs" @onclick="() => SwitchToBranchAsync(other)">
+                                                    Switch to @other.Name →
+                                                </button>
+                                            }
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span><strong>0 classrooms</strong> configured in this branch yet.</span>
+                                    }
+                                </div>
+                            }
                         </div>
                     </div>
                     <button class="secondary" @onclick="HandleCloseBranchDayAsync" style="font-weight: 750; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 8px 16px;">
@@ -151,6 +172,11 @@
         }
 
         <!-- ================= SECTION B: SNAPSHOT METRICS ================= -->
+        <BranchOnboardingFunnelCard
+            BranchName="@(_activeBranch?.Name ?? "Selected Branch")"
+            TotalClassrooms="@(_branchOpsStatus?.TotalClassrooms ?? 0)"
+            ExpectedStaffCount="@_board.ExpectedStaffCount"
+            ExpectedChildrenCount="@_board.ExpectedChildrenCount" />
         <div class="snapshot-metrics-grid">
             <!-- 1. Children Present vs Expected -->
             <div class="snapshot-card" @onclick='() => Navigation.NavigateTo("/attendance")' title="Open Attendance Desk">
@@ -705,6 +731,14 @@
                 </div>
             </div>
         </div>
+
+        <DailyComplianceSignOffCard
+            PendingAttendanceCount="@_board.ExpectedNotArrivedCount"
+            UnderstaffedRoomsCount="@_board.UnderstaffedClassroomsCount"
+            OpenRoomsCount="@(_branchOpsStatus?.OpenClassrooms ?? 0)"
+            ClosedRoomsCount="@(_branchOpsStatus?.ClosedClassrooms ?? 0)"
+            TotalRoomsCount="@(_branchOpsStatus?.TotalClassrooms ?? 0)"
+            OnOpenEndOfDay="() => _isEndOfDayModalOpen = true" />
     }
 </div>
 
