@@ -80,6 +80,8 @@ public interface IPortalAuthRepository
         string securityStamp,
         CancellationToken ct = default);
 
+    Task<bool> IsParentEligibleForLoginAsync(string email, CancellationToken ct = default);
+
     Task<(Guid? UserId, Guid TenantId, bool IsActive)> SyncParentExternalLoginAsync(
         string provider,
         string providerKey,

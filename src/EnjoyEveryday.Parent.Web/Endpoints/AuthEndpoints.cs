@@ -107,6 +107,13 @@ public static class AuthEndpoints
             var fullName = result.Principal.FindFirst(ClaimTypes.Name)?.Value ?? $"{givenName} {surname}".Trim();
             if (string.IsNullOrWhiteSpace(fullName)) fullName = email;
 
+            var env = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
+            if (env.IsProduction() && !await authRepo.IsParentEligibleForLoginAsync(email))
+            {
+                await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return Results.Redirect("/auth/access-denied?reason=not_onboarded");
+            }
+
             var config = context.RequestServices.GetRequiredService<IConfiguration>();
             if (!Guid.TryParse(config["DevTenantId"], out var defaultTenantId))
                 defaultTenantId = Guid.Parse("10000000-0000-0000-0000-000000000001");
