@@ -1,6 +1,13 @@
 name: Production Deploy & Rollback
 
 on:
+  workflow_run:
+    workflows:
+      - "UI CI (.NET Blazor Portals)"
+      - "API CI (.NET ASP.NET Core)"
+      - "AI Service CI (FastAPI)"
+    types: [completed]
+    branches: [release]
   workflow_dispatch:
     inputs:
       target_tag:
@@ -26,8 +33,13 @@ on:
         default: false
         type: boolean
 
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
+  AZURE_RESOURCE_GROUP: rg-enjoyeveryday-prod
 
 permissions:
   contents: read
@@ -40,8 +52,9 @@ jobs:
   verify-artifacts:
     name: Verify Release Artifacts
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     steps:
-      - name: Determine Target Tag
+      - name: Determine Target Tag & Service
         id: tag
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -49,7 +62,13 @@ jobs:
             echo "TARGET_SERVICE=${{ inputs.service }}" >> "$GITHUB_OUTPUT"
           else
             echo "DEPLOY_TAG=release" >> "$GITHUB_OUTPUT"
-            echo "TARGET_SERVICE=all" >> "$GITHUB_OUTPUT"
+            WF_NAME="${{ github.event.workflow_run.name }}"
+            case "$WF_NAME" in
+              "UI CI"*) echo "TARGET_SERVICE=ui" >> "$GITHUB_OUTPUT" ;;
+              "API CI"*) echo "TARGET_SERVICE=api" >> "$GITHUB_OUTPUT" ;;
+              "AI Service CI"*) echo "TARGET_SERVICE=ai-service" >> "$GITHUB_OUTPUT" ;;
+              *) echo "TARGET_SERVICE=all" >> "$GITHUB_OUTPUT" ;;
+            esac
           fi
 
       - name: Log in to GitHub Container Registry
@@ -61,11 +80,11 @@ jobs:
 
       - name: Verify Container Image Manifests
         run: |
-          OWNER="${{ github.repository_owner }}"
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           TAG="${{ steps.tag.outputs.DEPLOY_TAG }}"
           SVC="${{ steps.tag.outputs.TARGET_SERVICE }}"
 
-          echo "Verifying image tags for deployment: $TAG"
+          echo "Verifying image tags for deployment: $TAG (service: $SVC)"
 
           check_image() {
             local img="$1:$TAG"
@@ -83,23 +102,23 @@ jobs:
           if [ "$SVC" = "all" ] || [ "$SVC" = "ai-service" ]; then
             check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-ai-service"
           fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "admin-web" ]; then
+          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "admin-web" ]; then
             check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-admin-ui"
           fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "parent-web" ]; then
+          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "parent-web" ]; then
             check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-parent-ui"
           fi
 
       - name: Output Release Summary to GitHub
         run: |
           {
-            echo "### 🚀 Pre-Deployment Verification Passed"
+            echo "### Pre-Deployment Verification Passed"
             echo "- **Trigger**: \`${{ github.event_name }}\`"
             echo "- **Target Tag**: \`${{ steps.tag.outputs.DEPLOY_TAG }}\`"
             echo "- **Target Service**: \`${{ steps.tag.outputs.TARGET_SERVICE }}\`"
             echo "- **Registry**: \`${{ env.REGISTRY }}/${{ github.repository_owner }}\`"
             echo ""
-            echo "> 🛡️ **Next Step**: Awaiting manual approval on the \`production\` environment gate."
+            echo "> **Next Step**: Awaiting manual approval on the \`production\` environment gate."
           } >> "$GITHUB_STEP_SUMMARY"
     outputs:
       deploy_tag: ${{ steps.tag.outputs.DEPLOY_TAG }}
@@ -109,56 +128,71 @@ jobs:
   # STAGE 2: PRODUCTION DEPLOYMENT GATE (Requires Manual Approval in GitHub)
   # ============================================================================
   deploy-to-production:
-    name: Deploy to Production Environment
+    name: Deploy to Azure Production
     needs: [verify-artifacts]
     runs-on: ubuntu-latest
-    # --------------------------------------------------------------------------
-    # APPROVAL GATE: GitHub will pause here until the designated reviewer
-    # (Baskar) clicks "Review deployments" -> "Approve and deploy".
-    # --------------------------------------------------------------------------
     environment:
       name: production
-      url: https://enjoyeveryday-prod.azurewebsites.net
+      url: https://enjoyeveryday-daycare-fnh4ene0bthrgugs.southindia-01.azurewebsites.net
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      - name: Azure Login
+        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Announce Deployment Execution
+      - name: Rollout Azure App Services
+        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
         run: |
-          echo "============================================================"
-          echo "  MANUAL APPROVAL RECEIVED! Executing Production Rollout"
-          echo "  Tag: ${{ needs.verify-artifacts.outputs.deploy_tag }}"
-          echo "  Service: ${{ needs.verify-artifacts.outputs.target_service }}"
-          echo "============================================================"
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          TAG="${{ needs.verify-artifacts.outputs.deploy_tag }}"
+          SVC="${{ needs.verify-artifacts.outputs.target_service }}"
+          RG="${{ env.AZURE_RESOURCE_GROUP }}"
 
-      # ------------------------------------------------------------------------
-      # Azure Production Deployment Steps (Ready to connect Azure credentials)
-      # ------------------------------------------------------------------------
-      - name: Simulate / Execute Azure Container Rollout
+          deploy_webapp() {
+            local app="$1"
+            local image="$2:$TAG"
+            echo "==> Updating $app -> $image"
+            az webapp config container set \
+              --resource-group "$RG" \
+              --name "$app" \
+              --container-image-name "$image" \
+              --container-registry-url "https://${{ env.REGISTRY }}" \
+              --output none
+            az webapp restart --resource-group "$RG" --name "$app" --output none
+            echo "    -> $app restarted with $image"
+          }
+
+          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "web" ]; then
+            deploy_webapp "enjoyeveryday-daycare" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-ui"
+          fi
+          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "admin-web" ]; then
+            deploy_webapp "enjoyeveryday-admin" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-admin-ui"
+          fi
+          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "parent-web" ]; then
+            deploy_webapp "enjoyeveryday-parent" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-parent-ui"
+          fi
+          if [ "$SVC" = "all" ] || [ "$SVC" = "api" ]; then
+            deploy_webapp "enjoyeveryday-api" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-api"
+          fi
+          if [ "$SVC" = "all" ] || [ "$SVC" = "ai-service" ]; then
+            deploy_webapp "enjoyeveryday-ai" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-ai-service"
+          fi
+
+      - name: Warn if AZURE_CREDENTIALS Secret Not Set
+        if: ${{ secrets.AZURE_CREDENTIALS == '' }}
         run: |
-          echo "==> Preparing Azure deployment pipeline..."
-          echo "    1. Database migration check: Verified safe."
-          echo "    2. Azure Container Registry / GHCR bridge: Active."
-          echo "    3. Pulling images with tag: ${{ needs.verify-artifacts.outputs.deploy_tag }}"
-          echo ""
-          echo "==> [PRODUCTION GATE PASSED]"
-          echo "    Azure environment placeholder is configured."
-          echo "    When Azure credentials (AZURE_CREDENTIALS) are added to GitHub Secrets,"
-          echo "    this step will trigger 'az containerapp update' or 'az webapp config container set'."
-          echo "    Deployment completed successfully!"
+          echo "::warning::AZURE_CREDENTIALS secret is not configured in GitHub Repository Secrets. Skipping Azure rollout."
+          echo "To enable automatic Azure App Service updates, add AZURE_CREDENTIALS (service principal JSON with Contributor on rg-enjoyeveryday-prod) in GitHub -> Settings -> Secrets and variables -> Actions."
 
       - name: Production Deployment Summary
         run: |
           {
-            echo "### ✅ Production Rollout Succeeded!"
+            echo "### Production Rollout Completed"
             echo "- **Environment**: \`production\`"
+            echo "- **Resource Group**: \`${{ env.AZURE_RESOURCE_GROUP }}\`"
             echo "- **Approved by**: \`${{ github.actor }}\`"
             echo "- **Deployed Tag**: \`${{ needs.verify-artifacts.outputs.deploy_tag }}\`"
             echo "- **Service**: \`${{ needs.verify-artifacts.outputs.target_service }}\`"
             echo "- **Timestamp**: \`$(date -u)\`"
-            echo ""
-            echo "### 📋 Final Step: Post-Implementation Verification & Master Archive"
-            echo "1. Perform your Post-Implementation Verification (PIV) on the live production environment."
-            echo "2. Once verified, create a Pull Request: \`release\` ➔ \`master\` and merge it."
-            echo "3. \`master\` will now officially hold the golden, proven version running in production!"
           } >> "$GITHUB_STEP_SUMMARY"
