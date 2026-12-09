@@ -134,15 +134,17 @@ jobs:
     environment:
       name: production
       url: https://enjoyeveryday-daycare-fnh4ene0bthrgugs.southindia-01.azurewebsites.net
+    env:
+      HAS_AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS != '' }}
     steps:
       - name: Azure Login
-        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        if: env.HAS_AZURE_CREDENTIALS == 'true'
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
       - name: Rollout Azure App Services
-        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        if: env.HAS_AZURE_CREDENTIALS == 'true'
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           TAG="${{ needs.verify-artifacts.outputs.deploy_tag }}"
@@ -180,7 +182,7 @@ jobs:
           fi
 
       - name: Warn if AZURE_CREDENTIALS Secret Not Set
-        if: ${{ secrets.AZURE_CREDENTIALS == '' }}
+        if: env.HAS_AZURE_CREDENTIALS != 'true'
         run: |
           echo "::warning::AZURE_CREDENTIALS secret is not configured in GitHub Repository Secrets. Skipping Azure rollout."
           echo "To enable automatic Azure App Service updates, add AZURE_CREDENTIALS (service principal JSON with Contributor on rg-enjoyeveryday-prod) in GitHub -> Settings -> Secrets and variables -> Actions."
