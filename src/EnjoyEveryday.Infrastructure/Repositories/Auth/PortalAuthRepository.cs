@@ -186,6 +186,27 @@ public sealed class PortalAuthRepository : IPortalAuthRepository
             cancellationToken: ct);
     }
 
+    public async Task<bool> IsParentEligibleForLoginAsync(string email, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return false;
+        }
+
+        using var conn = await _db.CreateConnectionAsync(ct);
+        return await conn.ExecuteScalarAsync<bool>(
+            new CommandDefinition(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM users WHERE normalized_email = UPPER(@email)
+                    UNION ALL
+                    SELECT 1 FROM persons WHERE UPPER(email) = UPPER(@email)
+                )
+                """,
+                new { email = email.Trim() },
+                cancellationToken: ct));
+    }
+
     public async Task<(Guid? UserId, Guid TenantId, bool IsActive)> SyncParentExternalLoginAsync(
         string provider,
         string providerKey,
