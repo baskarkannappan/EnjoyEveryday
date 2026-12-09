@@ -1,6 +1,8 @@
 @* Streamlined Role-Tailored Collapsible Navigation Menu with Multiple Groups & Submenus *@
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.Hosting
 @using EnjoyEveryday.Shared.Authorization
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @inject NavigationManager NavigationManager
 @inject EnjoyEveryday.Shared.Tenancy.IUserContext UserContext
 @inject EnjoyEveryday.Daycare.Web.Services.DaycareRealtimeNotificationCenter NotificationCenter
@@ -19,32 +21,41 @@
     <!-- BRANDING HEADER + DESKTOP COLLAPSE TOGGLE -->
     <div class="nav-brand-bar">
         <a href="/" @onclick="HandleNavItemClickAsync" class="nav-brand-link" title="EnjoyEveryday">
-            <div class="nav-brand-logo">
-                <img src="/images/logo.png" alt="EnjoyEveryday" style="width: 20px; height: 20px; object-fit: contain;" />
-            </div>
+            @if (!HostEnvironment.IsProduction())
+            {
+                <div class="nav-brand-logo">
+                    <img src="/images/logo.png" alt="EnjoyEveryday" style="width: 20px; height: 20px; object-fit: contain;" />
+                </div>
+            }
             <div class="nav-brand-text">
                 <div style="display: flex; align-items: center; gap: 6px;">
                     <span style="font-weight: 800; font-size: 13.5px; letter-spacing: -0.3px; color: var(--text, #26332d); line-height: 1.2;">EnjoyEveryday</span>
-                    <span style="font-size: 9px; font-weight: 700; background: var(--accent-light, #eaf1ed); color: var(--accent-dark, #263c35); padding: 1px 5px; border-radius: 2px; border: 1px solid var(--color-info-border, #c8dacd); white-space: nowrap; flex-shrink: 0;">v2.1-pipeline</span>
-                </div>
-                <div style="font-size: 10px; color: var(--muted, #6c7870); font-weight: 600;">
-                    @if (_currentNavView == "Teacher")
+                    @if (!HostEnvironment.IsProduction())
                     {
-                        <span>My Classroom</span>
-                    }
-                    else if (_currentNavView == "LeadTeacher")
-                    {
-                        <span>Lead Classroom Coordination</span>
-                    }
-                    else if (_currentNavView == "BranchAdmin")
-                    {
-                        <span>Branch Operations</span>
-                    }
-                    else
-                    {
-                        <span>Organization Management</span>
+                        <span style="font-size: 9px; font-weight: 700; background: var(--accent-light, #eaf1ed); color: var(--accent-dark, #263c35); padding: 1px 5px; border-radius: 2px; border: 1px solid var(--color-info-border, #c8dacd); white-space: nowrap; flex-shrink: 0;">v2.1-pipeline</span>
                     }
                 </div>
+                @if (!HostEnvironment.IsProduction())
+                {
+                    <div style="font-size: 10px; color: var(--muted, #6c7870); font-weight: 600;">
+                        @if (_currentNavView == "Teacher")
+                        {
+                            <span>My Classroom</span>
+                        }
+                        else if (_currentNavView == "LeadTeacher")
+                        {
+                            <span>Lead Classroom Coordination</span>
+                        }
+                        else if (_currentNavView == "BranchAdmin")
+                        {
+                            <span>Branch Operations</span>
+                        }
+                        else
+                        {
+                            <span>Organization Management</span>
+                        }
+                    </div>
+                }
             </div>
         </a>
         <button type="button"
@@ -143,7 +154,7 @@
             }
             <div class="nav-profile-footer">
                 <div class="nav-controls-card">
-                    @if (_availableViewsCount > 1)
+                    @if (!HostEnvironment.IsProduction() && _availableViewsCount > 1)
                     {
                         <div class="nav-view-switcher">
                             <label for="nav-view-select" class="nav-view-label">View</label>
