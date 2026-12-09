@@ -1,5 +1,8 @@
 # Azure Production Topology & Solo Developer Architecture
 
+> [!NOTE]
+> The current live demo deployment in `rg-enjoyeveryday-prod` uses **Azure App Service (`asp-enjoyeveryday-prod`, Basic `B1`)** in `southindia` rather than Container Apps. See [azure-diagnostics-and-mcp-notes.md](file:///c:/MyDrive/ProjectDrive/EnjoyEveryDay/docs/azure-diagnostics-and-mcp-notes.md) for the live resource inventory, Azure MCP setup, and performance diagnostics.
+
 ## 1. Executive Summary & Design Goals
 - **Developer Model**: Solo full-stack engineer maintaining EnjoyEveryday end-to-end.
 - **Priorities**: Maximum uptime, zero server/OS administration, automated backups, and minimal cloud bill (~$20–$25 USD or ~₹1,800–₹2,200 INR per month).
