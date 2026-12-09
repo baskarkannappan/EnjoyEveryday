@@ -53,4 +53,5 @@ Hosted in `src/EnjoyEveryday.Parent.Web` (port `7005`). Designed specifically fo
 ## Mobile Layout Standards
 * Bottom navigation bar (`ParentMobileNav.razor`) provides quick access to Today, Journey, Memories, Messages, and Family.
 * Clearance standard: `.parent-content-wrapper` enforces `padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important` and `.mobile-bottom-spacer` ensures content never hides behind the fixed menu bar.
+* **Android App (TWA Shell)**: `EnjoyEveryday.Parent.Web` includes `192x192` / `512x512` PNG icons (`manifest.webmanifest`), `/.well-known/assetlinks.json` (configured via `TWA:AndroidPackageName` and `TWA:Sha256Fingerprints`), and `twaReconnect.js` for automatic SignalR recovery on app resume. See [parent-android-twa-plan.md](file:///c:/MyDrive/ProjectDrive/EnjoyEveryDay/docs/parent-android-twa-plan.md) for Bubblewrap/PWABuilder packaging steps.
 

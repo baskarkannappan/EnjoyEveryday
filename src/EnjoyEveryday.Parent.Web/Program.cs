@@ -182,6 +182,29 @@ app.MapAppHealthChecks();
 EnjoyEveryday.Parent.Web.Endpoints.AuthEndpoints.MapAuthEndpoints(app);
 EnjoyEveryday.Infrastructure.Endpoints.MediaEndpoints.MapMediaEndpoints(app);
 
+app.MapGet("/.well-known/assetlinks.json", (IConfiguration config) =>
+{
+    var packageName = config["TWA:AndroidPackageName"] ?? "com.enjoyeveryday.parent";
+    var fingerprints = (config["TWA:Sha256Fingerprints"] ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    var target = new Dictionary<string, object>
+    {
+        ["namespace"] = "android_app",
+        ["package_name"] = packageName,
+        ["sha256_cert_fingerprints"] = fingerprints
+    };
+
+    return Results.Json(new[]
+    {
+        new
+        {
+            relation = new[] { "delegate_permission/common.handle_all_urls" },
+            target
+        }
+    });
+}).AllowAnonymous();
+
 app.MapPost("/api/realtime/educator-message", async (
     EnjoyEveryday.Application.Services.ParentMessageNotification notification,
     EnjoyEveryday.Parent.Web.Services.ParentRealtimeNotificationCenter notificationCenter,
