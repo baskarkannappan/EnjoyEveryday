@@ -1,40 +1,33 @@
-name: Production Deploy & Rollback
+name: Release Build & Production Deploy
 
 on:
-  workflow_run:
-    workflows:
-      - "UI CI (.NET Blazor Portals)"
-      - "API CI (.NET ASP.NET Core)"
-      - "AI Service CI (FastAPI)"
-    types: [completed]
-    branches: [release]
+  push:
+    branches: [ release ]
   workflow_dispatch:
     inputs:
-      target_tag:
-        description: 'Image tag to deploy (e.g. release, or commit SHA)'
-        required: true
-        default: 'release'
-        type: string
       service:
-        description: 'Service to deploy'
+        description: 'Service to build/deploy'
         required: true
         default: 'all'
         type: choice
         options:
           - all
-          - web
+          - ui
           - api
           - ai-service
-          - admin-web
-          - parent-web
-      rollback:
-        description: 'Emergency rollback to previous stable tag'
+      target_tag:
+        description: 'Image tag to deploy (for skip_build / rollback)'
+        required: true
+        default: 'release'
+        type: string
+      skip_build:
+        description: 'Skip build & deploy existing tag directly'
         required: false
         default: false
         type: boolean
 
 concurrency:
-  group: production-deploy
+  group: release-pipeline
   cancel-in-progress: false
 
 env:
@@ -43,36 +36,225 @@ env:
 
 permissions:
   contents: read
-  packages: read
+  packages: write
 
 jobs:
   # ============================================================================
-  # STAGE 1: Verify Artifacts in GitHub Container Registry
+  # STAGE 1: Detect Changed Services
+  # ============================================================================
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      ui: ${{ steps.filter.outputs.ui }}
+      api: ${{ steps.filter.outputs.api }}
+      ai: ${{ steps.filter.outputs.ai }}
+      deploy_tag: ${{ steps.meta.outputs.deploy_tag }}
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Resolve build/deploy flags
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "deploy_tag=${{ inputs.target_tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy_tag=release" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Detect path changes on release push
+        if: github.event_name == 'push'
+        id: paths
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            ui:
+              - 'src/EnjoyEveryday.Daycare.Web/**'
+              - 'src/EnjoyEveryday.Admin.Web/**'
+              - 'src/EnjoyEveryday.Parent.Web/**'
+              - 'src/EnjoyEveryday.UI.Shared/**'
+              - 'src/EnjoyEveryday.Application/**'
+              - 'src/EnjoyEveryday.Domain/**'
+              - 'src/EnjoyEveryday.Infrastructure/**'
+              - 'src/EnjoyEveryday.Shared/**'
+            api:
+              - 'src/EnjoyEveryday.Api/**'
+              - 'src/EnjoyEveryday.Application/**'
+              - 'src/EnjoyEveryday.Domain/**'
+              - 'src/EnjoyEveryday.Infrastructure/**'
+              - 'src/EnjoyEveryday.Shared/**'
+            ai:
+              - 'src/EnjoyEveryday.AiAgent/**'
+
+      - name: Finalize target services
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            SVC="${{ inputs.service }}"
+            [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] && echo "ui=true" >> "$GITHUB_OUTPUT" || echo "ui=false" >> "$GITHUB_OUTPUT"
+            [ "$SVC" = "all" ] || [ "$SVC" = "api" ] && echo "api=true" >> "$GITHUB_OUTPUT" || echo "api=false" >> "$GITHUB_OUTPUT"
+            [ "$SVC" = "all" ] || [ "$SVC" = "ai-service" ] && echo "ai=true" >> "$GITHUB_OUTPUT" || echo "ai=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ui=${{ steps.paths.outputs.ui }}" >> "$GITHUB_OUTPUT"
+            echo "api=${{ steps.paths.outputs.api }}" >> "$GITHUB_OUTPUT"
+            echo "ai=${{ steps.paths.outputs.ai }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ============================================================================
+  # STAGE 2: Build & Push Containers to GHCR
+  # ============================================================================
+  build-ui:
+    name: Build & Push ${{ matrix.image_suffix }}
+    needs: detect-changes
+    if: needs.detect-changes.outputs.ui == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.skip_build)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: src/EnjoyEveryday.Daycare.Web/EnjoyEveryday.Daycare.Web.csproj
+            dockerfile: src/EnjoyEveryday.Daycare.Web/Dockerfile
+            image_suffix: enjoyeveryday-ui
+          - project: src/EnjoyEveryday.Admin.Web/EnjoyEveryday.Admin.Web.csproj
+            dockerfile: src/EnjoyEveryday.Admin.Web/Dockerfile
+            image_suffix: enjoyeveryday-admin-ui
+          - project: src/EnjoyEveryday.Parent.Web/EnjoyEveryday.Parent.Web.csproj
+            dockerfile: src/EnjoyEveryday.Parent.Web/Dockerfile
+            image_suffix: enjoyeveryday-parent-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+          include-prerelease: true
+      - name: Verify Theme Tokens
+        shell: pwsh
+        run: ./scripts/check-theme-tokens.ps1
+      - name: Restore & Build UI project
+        run: |
+          dotnet restore ${{ matrix.project }}
+          dotnet build ${{ matrix.project }} -c Release --no-restore
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image_suffix }}
+          tags: |
+            type=raw,value=release
+            type=sha,prefix=sha-,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  build-api:
+    name: Build & Push enjoyeveryday-api
+    needs: detect-changes
+    if: needs.detect-changes.outputs.api == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.skip_build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+          include-prerelease: true
+      - name: Restore & Build API
+        run: |
+          dotnet restore src/EnjoyEveryday.Api/EnjoyEveryday.Api.csproj
+          dotnet build src/EnjoyEveryday.Api/EnjoyEveryday.Api.csproj -c Release --no-restore
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/enjoyeveryday-api
+          tags: |
+            type=raw,value=release
+            type=sha,prefix=sha-,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./src/EnjoyEveryday.Api/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  build-ai:
+    name: Build & Push enjoyeveryday-ai-service
+    needs: detect-changes
+    if: needs.detect-changes.outputs.ai == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.skip_build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'src/EnjoyEveryday.AiAgent/requirements.txt'
+      - name: Test AI Service
+        working-directory: src/EnjoyEveryday.AiAgent
+        env:
+          REQUIRE_SERVICE_AUTH: "false"
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python -m compileall -q app tests
+          pytest -v
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/enjoyeveryday-ai-service
+          tags: |
+            type=raw,value=release
+            type=sha,prefix=sha-,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./src/EnjoyEveryday.AiAgent
+          file: ./src/EnjoyEveryday.AiAgent/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ============================================================================
+  # STAGE 3: Verify Artifacts in GHCR
   # ============================================================================
   verify-artifacts:
     name: Verify Release Artifacts
+    needs: [detect-changes, build-ui, build-api, build-ai]
+    if: |
+      always() && !cancelled() &&
+      (needs.detect-changes.outputs.ui == 'true' || needs.detect-changes.outputs.api == 'true' || needs.detect-changes.outputs.ai == 'true') &&
+      (needs.build-ui.result == 'success' || needs.build-ui.result == 'skipped') &&
+      (needs.build-api.result == 'success' || needs.build-api.result == 'skipped') &&
+      (needs.build-ai.result == 'success' || needs.build-ai.result == 'skipped')
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     steps:
-      - name: Determine Target Tag & Service
-        id: tag
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "DEPLOY_TAG=${{ inputs.target_tag }}" >> "$GITHUB_OUTPUT"
-            echo "TARGET_SERVICE=${{ inputs.service }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "DEPLOY_TAG=release" >> "$GITHUB_OUTPUT"
-            WF_NAME="${{ github.event.workflow_run.name }}"
-            case "$WF_NAME" in
-              "UI CI"*) echo "TARGET_SERVICE=ui" >> "$GITHUB_OUTPUT" ;;
-              "API CI"*) echo "TARGET_SERVICE=api" >> "$GITHUB_OUTPUT" ;;
-              "AI Service CI"*) echo "TARGET_SERVICE=ai-service" >> "$GITHUB_OUTPUT" ;;
-              *) echo "TARGET_SERVICE=all" >> "$GITHUB_OUTPUT" ;;
-            esac
-          fi
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+      - uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -81,55 +263,29 @@ jobs:
       - name: Verify Container Image Manifests
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          TAG="${{ steps.tag.outputs.DEPLOY_TAG }}"
-          SVC="${{ steps.tag.outputs.TARGET_SERVICE }}"
-
-          echo "Verifying image tags for deployment: $TAG (service: $SVC)"
-
+          TAG="${{ needs.detect-changes.outputs.deploy_tag }}"
           check_image() {
-            local img="$1:$TAG"
-            echo "==> Checking manifest: $img"
-            docker manifest inspect "$img" > /dev/null
-            echo "    -> Verified successfully!"
+            echo "==> Checking $1:$TAG"
+            docker manifest inspect "$1:$TAG" > /dev/null
           }
-
-          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "web" ]; then
+          if [ "${{ needs.detect-changes.outputs.ui }}" = "true" ]; then
             check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-ui"
-          fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "api" ]; then
-            check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-api"
-          fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "ai-service" ]; then
-            check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-ai-service"
-          fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "admin-web" ]; then
             check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-admin-ui"
-          fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "parent-web" ]; then
             check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-parent-ui"
           fi
-
-      - name: Output Release Summary to GitHub
-        run: |
-          {
-            echo "### Pre-Deployment Verification Passed"
-            echo "- **Trigger**: \`${{ github.event_name }}\`"
-            echo "- **Target Tag**: \`${{ steps.tag.outputs.DEPLOY_TAG }}\`"
-            echo "- **Target Service**: \`${{ steps.tag.outputs.TARGET_SERVICE }}\`"
-            echo "- **Registry**: \`${{ env.REGISTRY }}/${{ github.repository_owner }}\`"
-            echo ""
-            echo "> **Next Step**: Awaiting manual approval on the \`production\` environment gate."
-          } >> "$GITHUB_STEP_SUMMARY"
-    outputs:
-      deploy_tag: ${{ steps.tag.outputs.DEPLOY_TAG }}
-      target_service: ${{ steps.tag.outputs.TARGET_SERVICE }}
+          if [ "${{ needs.detect-changes.outputs.api }}" = "true" ]; then
+            check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-api"
+          fi
+          if [ "${{ needs.detect-changes.outputs.ai }}" = "true" ]; then
+            check_image "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-ai-service"
+          fi
 
   # ============================================================================
-  # STAGE 2: PRODUCTION DEPLOYMENT GATE (Requires Manual Approval in GitHub)
+  # STAGE 4: PRODUCTION DEPLOYMENT GATE (Requires Manual Approval)
   # ============================================================================
   deploy-to-production:
     name: Deploy to Azure Production
-    needs: [verify-artifacts]
+    needs: [detect-changes, verify-artifacts]
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -147,8 +303,7 @@ jobs:
         if: env.HAS_AZURE_CREDENTIALS == 'true'
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          TAG="${{ needs.verify-artifacts.outputs.deploy_tag }}"
-          SVC="${{ needs.verify-artifacts.outputs.target_service }}"
+          TAG="${{ needs.detect-changes.outputs.deploy_tag }}"
           RG="${{ env.AZURE_RESOURCE_GROUP }}"
 
           deploy_webapp() {
@@ -165,36 +320,30 @@ jobs:
             echo "    -> $app restarted with $image"
           }
 
-          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "web" ]; then
+          if [ "${{ needs.detect-changes.outputs.ui }}" = "true" ]; then
             deploy_webapp "enjoyeveryday-daycare" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-ui"
-          fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "admin-web" ]; then
             deploy_webapp "enjoyeveryday-admin" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-admin-ui"
-          fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] || [ "$SVC" = "parent-web" ]; then
             deploy_webapp "enjoyeveryday-parent" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-parent-ui"
           fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "api" ]; then
+          if [ "${{ needs.detect-changes.outputs.api }}" = "true" ]; then
             deploy_webapp "enjoyeveryday-api" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-api"
           fi
-          if [ "$SVC" = "all" ] || [ "$SVC" = "ai-service" ]; then
+          if [ "${{ needs.detect-changes.outputs.ai }}" = "true" ]; then
             deploy_webapp "enjoyeveryday-ai" "${{ env.REGISTRY }}/$OWNER/enjoyeveryday-ai-service"
           fi
 
       - name: Warn if AZURE_CREDENTIALS Secret Not Set
         if: env.HAS_AZURE_CREDENTIALS != 'true'
         run: |
-          echo "::warning::AZURE_CREDENTIALS secret is not configured in GitHub Repository Secrets. Skipping Azure rollout."
-          echo "To enable automatic Azure App Service updates, add AZURE_CREDENTIALS (service principal JSON with Contributor on rg-enjoyeveryday-prod) in GitHub -> Settings -> Secrets and variables -> Actions."
+          echo "::warning::AZURE_CREDENTIALS secret is not configured. Skipping Azure rollout."
 
       - name: Production Deployment Summary
         run: |
           {
             echo "### Production Rollout Completed"
-            echo "- **Environment**: \`production\`"
-            echo "- **Resource Group**: \`${{ env.AZURE_RESOURCE_GROUP }}\`"
+            echo "- **Tag**: \`${{ needs.detect-changes.outputs.deploy_tag }}\`"
+            echo "- **UI Deployed**: \`${{ needs.detect-changes.outputs.ui }}\`"
+            echo "- **API Deployed**: \`${{ needs.detect-changes.outputs.api }}\`"
+            echo "- **AI Deployed**: \`${{ needs.detect-changes.outputs.ai }}\`"
             echo "- **Approved by**: \`${{ github.actor }}\`"
-            echo "- **Deployed Tag**: \`${{ needs.verify-artifacts.outputs.deploy_tag }}\`"
-            echo "- **Service**: \`${{ needs.verify-artifacts.outputs.target_service }}\`"
-            echo "- **Timestamp**: \`$(date -u)\`"
           } >> "$GITHUB_STEP_SUMMARY"
