@@ -212,3 +212,9 @@ jobs:
 | **Phase 3: 50–150 Daycares** | Peak DB CPU > 70% during 8:00 AM check-ins | Upgrade PostgreSQL Flexible Server from B1ms to **B2s** (2 vCPU, 4 GB RAM). | **~$115 / month** |
 | **Phase 4: 150+ Daycares** | > 1,000 concurrent interactive WebSocket circuits | Add **Azure SignalR Service** to offload WebSocket TLS termination and connection state from Web VMs. | **~$220 / month** |
 
+---
+
+## 7. Automated Production Database Migrations (DevOps)
+* [production-deploy.yml](file:///c:/MyDrive/ProjectDrive/EnjoyEveryDay/.github/workflows/production-deploy.yml) automatically detects changes in `database/migrations/[0-9][0-9][0-9]_*.sql` (or `workflow_dispatch` with `service: all` or `db`) and applies pending migrations to `psql-enjoyeveryday-prod` during `deploy-to-production` using `AZURE_CREDENTIALS`.
+* It resolves `ConnectionStrings__DefaultConnection` from `enjoyeveryday-daycare`, opens a temporary per-run firewall rule on `psql-enjoyeveryday-prod` (cleaned up in `if: always()`), baselines pre-`143` migrations if `_migrations` is empty on an existing database, and applies new migrations transactionally.
+
