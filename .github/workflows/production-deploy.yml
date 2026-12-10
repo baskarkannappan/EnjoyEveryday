@@ -15,6 +15,7 @@ on:
           - ui
           - api
           - ai-service
+          - db
       target_tag:
         description: 'Image tag to deploy (for skip_build / rollback)'
         required: true
@@ -49,6 +50,7 @@ jobs:
       ui: ${{ steps.filter.outputs.ui }}
       api: ${{ steps.filter.outputs.api }}
       ai: ${{ steps.filter.outputs.ai }}
+      db: ${{ steps.filter.outputs.db }}
       deploy_tag: ${{ steps.meta.outputs.deploy_tag }}
     steps:
       - name: Checkout source code
@@ -86,6 +88,8 @@ jobs:
               - 'src/EnjoyEveryday.Shared/**'
             ai:
               - 'src/EnjoyEveryday.AiAgent/**'
+            db:
+              - 'database/migrations/[0-9][0-9][0-9]_*.sql'
 
       - name: Finalize target services
         id: filter
@@ -95,10 +99,12 @@ jobs:
             [ "$SVC" = "all" ] || [ "$SVC" = "ui" ] && echo "ui=true" >> "$GITHUB_OUTPUT" || echo "ui=false" >> "$GITHUB_OUTPUT"
             [ "$SVC" = "all" ] || [ "$SVC" = "api" ] && echo "api=true" >> "$GITHUB_OUTPUT" || echo "api=false" >> "$GITHUB_OUTPUT"
             [ "$SVC" = "all" ] || [ "$SVC" = "ai-service" ] && echo "ai=true" >> "$GITHUB_OUTPUT" || echo "ai=false" >> "$GITHUB_OUTPUT"
+            [ "$SVC" = "all" ] || [ "$SVC" = "db" ] && echo "db=true" >> "$GITHUB_OUTPUT" || echo "db=false" >> "$GITHUB_OUTPUT"
           else
             echo "ui=${{ steps.paths.outputs.ui }}" >> "$GITHUB_OUTPUT"
             echo "api=${{ steps.paths.outputs.api }}" >> "$GITHUB_OUTPUT"
             echo "ai=${{ steps.paths.outputs.ai }}" >> "$GITHUB_OUTPUT"
+            echo "db=${{ steps.paths.outputs.db }}" >> "$GITHUB_OUTPUT"
           fi
 
   # ============================================================================
@@ -293,11 +299,105 @@ jobs:
     env:
       HAS_AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS != '' }}
     steps:
+      - name: Checkout source code
+        if: needs.detect-changes.outputs.db == 'true'
+        uses: actions/checkout@v4
+
       - name: Azure Login
         if: env.HAS_AZURE_CREDENTIALS == 'true'
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Apply Production PostgreSQL Migrations
+        id: db_migrate
+        if: env.HAS_AZURE_CREDENTIALS == 'true' && needs.detect-changes.outputs.db == 'true'
+        run: |
+          set -euo pipefail
+          RG="${{ env.AZURE_RESOURCE_GROUP }}"
+          PG_SERVER="psql-enjoyeveryday-prod"
+          RULE_NAME="gha-deploy-${{ github.run_id }}"
+
+          CONN_STR=$(az webapp config appsettings list --resource-group "$RG" --name "enjoyeveryday-daycare" --query "[?name=='ConnectionStrings__DefaultConnection'].value | [0]" -o tsv)
+          if [ -z "$CONN_STR" ] || [ "$CONN_STR" = "None" ]; then
+            CONN_STR=$(az webapp config connection-string list --resource-group "$RG" --name "enjoyeveryday-daycare" --query "[?name=='DefaultConnection'].value | [0]" -o tsv)
+          fi
+          if [ -z "$CONN_STR" ] || [ "$CONN_STR" = "None" ]; then
+            echo "::error::Could not resolve ConnectionStrings__DefaultConnection from enjoyeveryday-daycare."
+            exit 1
+          fi
+          echo "::add-mask::$CONN_STR"
+
+          export PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD PGSSLMODE
+          eval "$(python3 - "$CONN_STR" <<'PY'
+          import shlex, sys
+          parts = {}
+          for item in sys.argv[1].split(';'):
+              if '=' in item:
+                  k, v = item.split('=', 1)
+                  parts[k.strip().lower()] = v.strip()
+          host = parts.get('host') or parts.get('server', '')
+          port = parts.get('port', '5432')
+          db = parts.get('database', 'enjoyeveryday')
+          user = parts.get('username') or parts.get('user id') or parts.get('uid', 'postgres')
+          pwd = parts.get('password') or parts.get('pwd', '')
+          print(f"PGHOST={shlex.quote(host)}")
+          print(f"PGPORT={shlex.quote(port)}")
+          print(f"PGDATABASE={shlex.quote(db)}")
+          print(f"PGUSER={shlex.quote(user)}")
+          print(f"PGPASSWORD={shlex.quote(pwd)}")
+          print("PGSSLMODE='require'")
+          PY
+          )"
+          echo "::add-mask::$PGPASSWORD"
+
+          RUNNER_IP=$(curl -s https://api.ipify.org)
+          echo "==> Opening temporary firewall rule $RULE_NAME for $RUNNER_IP"
+          az postgres flexible-server firewall-rule create \
+            --resource-group "$RG" \
+            --name "$PG_SERVER" \
+            --rule-name "$RULE_NAME" \
+            --start-ip-address "$RUNNER_IP" \
+            --end-ip-address "$RUNNER_IP" \
+            --output none
+          echo "rule_created=true" >> "$GITHUB_OUTPUT"
+
+          command -v psql >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          psql -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS _migrations (id SERIAL PRIMARY KEY, filename VARCHAR(500) NOT NULL UNIQUE, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW());"
+
+          MIG_COUNT=$(psql -tAc "SELECT count(*) FROM _migrations;")
+          HAS_USERS=$(psql -tAc "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='users');")
+          if [ "$MIG_COUNT" = "0" ] && [ "$HAS_USERS" = "t" ]; then
+            echo "==> Existing production schema detected with empty _migrations; baselining pre-143 migrations..."
+            for file in $(ls -1 database/migrations/[0-9][0-9][0-9]_*.sql | grep -v '\.down\.sql$' | sort); do
+              fname=$(basename "$file")
+              num="${fname%%_*}"
+              if [ "$num" -lt 143 ]; then
+                psql -v ON_ERROR_STOP=1 -v fname="$fname" -c "INSERT INTO _migrations (filename) VALUES (:'fname') ON CONFLICT (filename) DO NOTHING;"
+              fi
+            done
+          fi
+
+          for file in $(ls -1 database/migrations/[0-9][0-9][0-9]_*.sql | grep -v '\.down\.sql$' | sort); do
+            fname=$(basename "$file")
+            already=$(psql -tAc "SELECT 1 FROM _migrations WHERE filename = '${fname//\'/\'\'}' LIMIT 1;")
+            if [ "$already" = "1" ]; then
+              continue
+            fi
+            echo "==> Applying production migration: $fname"
+            psql -v ON_ERROR_STOP=1 --single-transaction -f "$file"
+            psql -v ON_ERROR_STOP=1 -v fname="$fname" -c "INSERT INTO _migrations (filename) VALUES (:'fname') ON CONFLICT (filename) DO NOTHING;"
+          done
+
+      - name: Cleanup PostgreSQL Firewall Rule
+        if: always() && steps.db_migrate.outputs.rule_created == 'true'
+        run: |
+          az postgres flexible-server firewall-rule delete \
+            --resource-group "${{ env.AZURE_RESOURCE_GROUP }}" \
+            --name "psql-enjoyeveryday-prod" \
+            --rule-name "gha-deploy-${{ github.run_id }}" \
+            --yes \
+            --output none || true
 
       - name: Rollout Azure App Services
         if: env.HAS_AZURE_CREDENTIALS == 'true'
@@ -345,5 +445,6 @@ jobs:
             echo "- **UI Deployed**: \`${{ needs.detect-changes.outputs.ui }}\`"
             echo "- **API Deployed**: \`${{ needs.detect-changes.outputs.api }}\`"
             echo "- **AI Deployed**: \`${{ needs.detect-changes.outputs.ai }}\`"
+            echo "- **DB Migrated**: \`${{ needs.detect-changes.outputs.db }}\`"
             echo "- **Approved by**: \`${{ github.actor }}\`"
           } >> "$GITHUB_STEP_SUMMARY"

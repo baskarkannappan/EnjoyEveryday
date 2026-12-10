@@ -2,10 +2,25 @@
 -- Fixes 42883 error caused by Migration 109 recreating them as FUNCTIONs with swapped/extra parameters
 -- while UserRepository invokes them via CALL (ExecuteProcedureAsync).
 
-DROP FUNCTION IF EXISTS public.sp_promote_teacher_to_lead(uuid, uuid, uuid, uuid, uuid[], uuid);
-DROP FUNCTION IF EXISTS public.sp_promote_teacher_to_lead(uuid, uuid, uuid, uuid, uuid, uuid[]);
-DROP PROCEDURE IF EXISTS public.sp_promote_teacher_to_lead(uuid, uuid, uuid, uuid, uuid[], uuid);
-DROP PROCEDURE IF EXISTS public.sp_promote_teacher_to_lead(uuid, uuid, uuid, uuid, uuid, uuid[]);
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN
+        SELECT p.oid, p.prokind, n.nspname, p.proname, pg_get_function_identity_arguments(p.oid) AS args
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname IN ('sp_promote_teacher_to_lead', 'sp_update_teacher_classrooms')
+    LOOP
+        IF r.prokind = 'p' THEN
+            EXECUTE format('DROP PROCEDURE IF EXISTS %I.%I(%s);', r.nspname, r.proname, r.args);
+        ELSE
+            EXECUTE format('DROP FUNCTION IF EXISTS %I.%I(%s);', r.nspname, r.proname, r.args);
+        END IF;
+    END LOOP;
+END;
+$$;
 
 CREATE OR REPLACE PROCEDURE public.sp_promote_teacher_to_lead(
     IN p_tenant_id uuid,
@@ -132,10 +147,7 @@ BEGIN
 END;
 $$;
 
-DROP FUNCTION IF EXISTS public.sp_update_teacher_classrooms(uuid, uuid, uuid, uuid, uuid[], uuid);
-DROP FUNCTION IF EXISTS public.sp_update_teacher_classrooms(uuid, uuid, uuid, uuid, uuid[]);
-DROP PROCEDURE IF EXISTS public.sp_update_teacher_classrooms(uuid, uuid, uuid, uuid, uuid[], uuid);
-DROP PROCEDURE IF EXISTS public.sp_update_teacher_classrooms(uuid, uuid, uuid, uuid, uuid[]);
+-- sp_update_teacher_classrooms (already dropped above if present)
 
 CREATE OR REPLACE PROCEDURE public.sp_update_teacher_classrooms(
     IN p_tenant_id uuid,
