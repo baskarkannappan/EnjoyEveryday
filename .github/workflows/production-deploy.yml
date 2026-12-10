@@ -326,6 +326,16 @@ jobs:
             echo "::error::Could not resolve ConnectionStrings__DefaultConnection from enjoyeveryday-daycare."
             exit 1
           fi
+          if [[ "$CONN_STR" == @Microsoft.KeyVault\(* ]]; then
+            VAULT_NAME=$(echo "$CONN_STR" | sed -n 's/.*VaultName=\([^;)]*\).*/\1/p')
+            SECRET_NAME=$(echo "$CONN_STR" | sed -n 's/.*SecretName=\([^;)]*\).*/\1/p')
+            SECRET_URI=$(echo "$CONN_STR" | sed -n 's/.*SecretUri=\([^;)]*\).*/\1/p')
+            if [ -n "$SECRET_URI" ]; then
+              CONN_STR=$(az keyvault secret show --id "$SECRET_URI" --query "value" -o tsv)
+            else
+              CONN_STR=$(az keyvault secret show --vault-name "$VAULT_NAME" --name "$SECRET_NAME" --query "value" -o tsv)
+            fi
+          fi
           echo "::add-mask::$CONN_STR"
 
           export PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD PGSSLMODE
@@ -355,7 +365,7 @@ jobs:
           echo "==> Opening temporary firewall rule $RULE_NAME for $RUNNER_IP"
           az postgres flexible-server firewall-rule create \
             --resource-group "$RG" \
-            --name "$PG_SERVER" \
+            --server-name "$PG_SERVER" \
             --rule-name "$RULE_NAME" \
             --start-ip-address "$RUNNER_IP" \
             --end-ip-address "$RUNNER_IP" \
@@ -394,7 +404,7 @@ jobs:
         run: |
           az postgres flexible-server firewall-rule delete \
             --resource-group "${{ env.AZURE_RESOURCE_GROUP }}" \
-            --name "psql-enjoyeveryday-prod" \
+            --server-name "psql-enjoyeveryday-prod" \
             --rule-name "gha-deploy-${{ github.run_id }}" \
             --yes \
             --output none || true
