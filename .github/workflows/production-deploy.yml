@@ -379,13 +379,15 @@ jobs:
           HAS_USERS=$(psql -tAc "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='users');")
           if [ "$MIG_COUNT" = "0" ] && [ "$HAS_USERS" = "t" ]; then
             echo "==> Existing production schema detected with empty _migrations; baselining pre-143 migrations..."
-            for file in $(ls -1 database/migrations/[0-9][0-9][0-9]_*.sql | grep -v '\.down\.sql$' | sort); do
-              fname=$(basename "$file")
-              num="${fname%%_*}"
-              if [ "$num" -lt 143 ]; then
-                psql -v ON_ERROR_STOP=1 -v fname="$fname" -c "INSERT INTO _migrations (filename) VALUES (:'fname') ON CONFLICT (filename) DO NOTHING;"
-              fi
-            done
+            {
+              for file in $(ls -1 database/migrations/[0-9][0-9][0-9]_*.sql | grep -v '\.down\.sql$' | sort); do
+                fname=$(basename "$file")
+                num="${fname%%_*}"
+                if [ "$num" -lt 143 ]; then
+                  echo "INSERT INTO _migrations (filename) VALUES ('${fname//\'/\'\'}') ON CONFLICT (filename) DO NOTHING;"
+                fi
+              done
+            } | psql -v ON_ERROR_STOP=1 --single-transaction
           fi
 
           for file in $(ls -1 database/migrations/[0-9][0-9][0-9]_*.sql | grep -v '\.down\.sql$' | sort); do
@@ -396,7 +398,7 @@ jobs:
             fi
             echo "==> Applying production migration: $fname"
             psql -v ON_ERROR_STOP=1 --single-transaction -f "$file"
-            psql -v ON_ERROR_STOP=1 -v fname="$fname" -c "INSERT INTO _migrations (filename) VALUES (:'fname') ON CONFLICT (filename) DO NOTHING;"
+            psql -v ON_ERROR_STOP=1 -c "INSERT INTO _migrations (filename) VALUES ('${fname//\'/\'\'}') ON CONFLICT (filename) DO NOTHING;"
           done
 
       - name: Cleanup PostgreSQL Firewall Rule
