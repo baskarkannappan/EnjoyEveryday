@@ -88,8 +88,13 @@ CREATE INDEX IF NOT EXISTS idx_emergency_contacts_child
 CREATE INDEX IF NOT EXISTS idx_child_consents_child_type_granted
     ON child_consents (child_id, consent_type, granted);
 
-CREATE INDEX IF NOT EXISTS idx_daycare_announcements_feed
-    ON daycare_announcements (tenant_id, is_active, is_urgent DESC, created_at DESC);
+DO $$
+BEGIN
+    IF to_regclass('public.daycare_announcements') IS NOT NULL THEN
+        CREATE INDEX IF NOT EXISTS idx_daycare_announcements_feed
+            ON daycare_announcements (tenant_id, is_active, is_urgent DESC, created_at DESC);
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_experience_schedules_room_date
     ON experience_schedules (classroom_id, scheduled_date);
