@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Dapper;
 using EnjoyEveryday.Domain.Entities;
 using EnjoyEveryday.Domain.Repositories;
 using EnjoyEveryday.Infrastructure.Data;
 using EnjoyEveryday.Shared.Data;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace EnjoyEveryday.Infrastructure.Repositories;
 
@@ -161,33 +165,33 @@ public class UserRepository : IUserRepository
     public async Task PromoteTeacherToLeadAsync(Guid tenantId, Guid organizationId, Guid branchId, Guid userId, Guid promotedBy, IEnumerable<Guid> classroomIds, CancellationToken cancellationToken = default)
     {
         using var connection = await _connectionFactory.CreateConnectionAsync(cancellationToken);
+        var parameters = new DynamicParameters();
+        parameters.Add("TenantId", tenantId);
+        parameters.Add("OrganizationId", organizationId);
+        parameters.Add("BranchId", branchId);
+        parameters.Add("UserId", userId);
+        parameters.Add("PromotedBy", promotedBy);
+        parameters.Add("ClassroomIds", new UuidArrayParameter(classroomIds));
+
         await connection.ExecuteProcedureAsync(
             "sp_promote_teacher_to_lead",
-            new
-            {
-                TenantId = tenantId,
-                OrganizationId = organizationId,
-                BranchId = branchId,
-                UserId = userId,
-                PromotedBy = promotedBy,
-                ClassroomIds = classroomIds.ToArray()
-            },
+            parameters,
             cancellationToken: cancellationToken);
     }
 
     public async Task UpdateTeacherClassroomsAsync(Guid tenantId, Guid organizationId, Guid branchId, Guid userId, IEnumerable<Guid> classroomIds, CancellationToken cancellationToken = default)
     {
         using var connection = await _connectionFactory.CreateConnectionAsync(cancellationToken);
+        var parameters = new DynamicParameters();
+        parameters.Add("TenantId", tenantId);
+        parameters.Add("OrganizationId", organizationId);
+        parameters.Add("BranchId", branchId);
+        parameters.Add("UserId", userId);
+        parameters.Add("ClassroomIds", new UuidArrayParameter(classroomIds));
+
         await connection.ExecuteProcedureAsync(
             "sp_update_teacher_classrooms",
-            new
-            {
-                TenantId = tenantId,
-                OrganizationId = organizationId,
-                BranchId = branchId,
-                UserId = userId,
-                ClassroomIds = classroomIds.ToArray()
-            },
+            parameters,
             cancellationToken: cancellationToken);
     }
 
@@ -288,5 +292,24 @@ public class UserRepository : IUserRepository
             IsClassroomTeacher = row.IsClassroomTeacher,
             IsParent = row.IsParent
         };
+    }
+
+    private sealed class UuidArrayParameter : SqlMapper.ICustomQueryParameter
+    {
+        private readonly Guid[] _values;
+
+        public UuidArrayParameter(IEnumerable<Guid>? values)
+        {
+            _values = values?.ToArray() ?? Array.Empty<Guid>();
+        }
+
+        public void AddParameter(IDbCommand command, string name)
+        {
+            var parameter = new NpgsqlParameter(name, NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+            {
+                Value = _values
+            };
+            command.Parameters.Add(parameter);
+        }
     }
 }
