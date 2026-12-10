@@ -1,3 +1,5 @@
+DROP FUNCTION IF EXISTS public.fn_get_child_attendance_for_date(uuid, date);
+
 CREATE OR REPLACE FUNCTION public.fn_get_child_attendance_for_date(
     p_child_id UUID,
     p_date DATE
