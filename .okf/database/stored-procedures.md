@@ -26,6 +26,8 @@ All PostgreSQL functions reside in `public` schema and enforce multi-tenant isol
 | `fn_get_all_teachers(p_tenant_id uuid, p_organization_id uuid)` | `SETOF teachers` | `TeacherRepository.GetAllAsync` | Retrieves all teacher profiles for an organization. |
 | `fn_get_teacher_user_id(p_tenant_id uuid, p_teacher_id uuid)` | `uuid` | `StaffRosterRepository.GetTeacherUserIdAsync` | Maps a `Teacher.Id` to their underlying auth `User.Id`. |
 | `sp_dispatch_teacher_to_classroom(...)` | `void` | `StaffRosterRepository` | Temporarily reassigns or dispatches a teacher to cover an understaffed room. |
+| `sp_promote_teacher_to_lead(p_tenant_id uuid, p_organization_id uuid, p_branch_id uuid, p_user_id uuid, p_promoted_by uuid, p_classroom_ids uuid[])` | `PROCEDURE` | `UserRepository.PromoteTeacherToLeadAsync` | Promotes an active org member to `LeadTeacher`, removes lower teacher roles, ensures branch assignment, and sets `is_primary = TRUE` on selected `classroom_teachers`. |
+| `sp_update_teacher_classrooms(p_tenant_id uuid, p_organization_id uuid, p_branch_id uuid, p_user_id uuid, p_classroom_ids uuid[])` | `PROCEDURE` | `UserRepository.UpdateTeacherClassroomsAsync` | Synchronizes a teacher's branch classroom assignments and preserves `is_primary = TRUE` for `LeadTeacher`. |
 
 ## 2. Attendance & Roster Operations
 
