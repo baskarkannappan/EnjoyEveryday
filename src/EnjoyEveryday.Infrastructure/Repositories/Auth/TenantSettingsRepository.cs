@@ -47,4 +47,20 @@ public class TenantSettingsRepository : ITenantSettingsRepository
             "sp_set_tenant_ai_settings",
             new { TenantId = tenantId, EncryptedKey = encryptedKey, AiProvider = provider });
     }
+
+    public async Task<(string? EncryptedKey, string? Provider)> GetOrganizationAiSettingsAsync(Guid organizationId)
+    {
+        const string sql = "SELECT encrypted_key AS EncryptedKey, ai_provider AS Provider FROM fn_get_organization_ai_settings(@organizationId);";
+        using var connection = await _dbConnectionFactory.CreateConnectionAsync();
+        return await connection.QueryFirstOrDefaultAsync<(string? EncryptedKey, string? Provider)>(
+            new Dapper.CommandDefinition(sql, new { organizationId }));
+    }
+
+    public async Task SetOrganizationAiSettingsAsync(Guid organizationId, string encryptedKey, string provider)
+    {
+        using var connection = await _dbConnectionFactory.CreateConnectionAsync();
+        await connection.ExecuteProcedureAsync(
+            "sp_set_organization_ai_settings",
+            new { OrganizationId = organizationId, EncryptedKey = encryptedKey, AiProvider = provider });
+    }
 }

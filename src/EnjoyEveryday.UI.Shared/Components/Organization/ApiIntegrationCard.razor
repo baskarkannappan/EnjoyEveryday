@@ -38,14 +38,20 @@
                        @oninput="HandleInput" 
                        placeholder="@ComputedPlaceholder" 
                        class="api-input" />
-                <button class="primary" @onclick="OnSave">@ButtonText</button>
+                <button type="button" class="primary" @onclick="OnSave">@ButtonText</button>
+                <button type="button"
+                        class="secondary"
+                        disabled="@(IsTesting || string.IsNullOrWhiteSpace(ApiKey))"
+                        @onclick="OnTestConnectivity">
+                    @(IsTesting ? "Testing..." : "Test Connectivity")
+                </button>
             </div>
             <span class="provider-hint">@ComputedHint</span>
         </div>
 
         @if (!string.IsNullOrEmpty(SaveMessage))
         {
-            <div class="save-status-msg">@SaveMessage</div>
+            <div class="save-status-msg @(IsError ? "is-error" : "is-success")">@SaveMessage</div>
         }
 
         <!-- Cross-link to External Agent / MCP Management -->
@@ -69,7 +75,10 @@
     [Parameter] public string Provider { get; set; } = "GoogleGemini";
     [Parameter] public EventCallback<string> ProviderChanged { get; set; }
     [Parameter] public string? SaveMessage { get; set; }
+    [Parameter] public bool IsError { get; set; }
+    [Parameter] public bool IsTesting { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnTestConnectivity { get; set; }
 
     private string ComputedKeyLabel => Provider switch
     {
