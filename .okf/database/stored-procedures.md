@@ -186,6 +186,13 @@ All PostgreSQL functions reside in `public` schema and enforce multi-tenant isol
 | `sp_submit_classroom_gifting_order(...)` | `FUNCTION` (returns `TABLE`) | `ClassroomGiftingRepository.SubmitOrderAsync` | Validates stock under pessimistic row locks (`SELECT ... FOR UPDATE` on `inventory_balances`). Returns user-facing notification if an item was acquired concurrently. Atomically decrements `available_stock` and increments `reserved_stock`. |
 | `sp_approve_or_reject_gifting_order(...)` | `FUNCTION` (returns `TABLE`) | `ClassroomGiftingRepository.ApproveOrRejectOrderAsync` | Dual-admin review with row lock. Upon rejection, releases reserved stock back into `available_stock`. |
 
+## 13. Organization-Scoped AI Settings (Migration 147)
+
+| Function / Procedure Signature | Routine Type | Calling Repository / Service | Purpose |
+|:---|:---|:---|:---|
+| `fn_get_organization_ai_settings(p_organization_id uuid)` | `FUNCTION` (returns `TABLE`) | `TenantSettingsRepository.GetOrganizationAiSettingsAsync` | Reads encrypted AI API key and provider strictly for a single organization (`organizations.id = p_organization_id`). |
+| `sp_set_organization_ai_settings(p_organization_id uuid, p_encrypted_key varchar, p_ai_provider varchar)` | `PROCEDURE` | `TenantSettingsRepository.SetOrganizationAiSettingsAsync` | Saves encrypted AI API key and provider strictly for the specified organization without sharing across organizations. |
+
 
 
 

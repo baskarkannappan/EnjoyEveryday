@@ -4,8 +4,9 @@
 @using EnjoyEveryday.Application.Services
 @using EnjoyEveryday.Domain.Entities
 @inject OrganizationService OrgService
-@inject EnjoyEveryday.Shared.Tenancy.ITenantContext TenantContext
+@inject EnjoyEveryday.Shared.Tenancy.IUserContext UserContext
 @inject TenantSettingsService TenantSettingsService
+@inject EnjoyEveryday.UI.Shared.Services.IAppNotificationService NotificationService
 @inject EnjoyEveryday.Daycare.Web.Services.IPageAuthorizationService PageAuth
 @inject NavigationManager Navigation
 
@@ -35,15 +36,21 @@
                             Provider="@_aiProvider"
                             ProviderChanged="@(val => { _aiProvider = val; _isDirty = true; })"
                             SaveMessage="@_saveMessage"
-                            OnSave="SaveApiKeyAsync" />
+                            IsError="@_saveIsError"
+                            IsTesting="@_isTesting"
+                            OnSave="SaveApiKeyAsync"
+                            OnTestConnectivity="TestApiKeyAsync" />
     </div>
 </div>
 
 @code {
     private Organization? _org;
+    private Guid _activeOrganizationId;
     private string? _aiApiKey;
     private string _aiProvider = "GoogleGemini";
     private string? _saveMessage;
+    private bool _saveIsError;
+    private bool _isTesting;
     private bool _isDirty;
 
     protected override async Task OnInitializedAsync()
@@ -54,10 +61,13 @@
         }
 
         var orgs = await OrgService.GetOrganizationsAsync();
-        _org = orgs.FirstOrDefault();
+        _org = UserContext.OrganizationId.HasValue
+            ? orgs.FirstOrDefault(o => o.Id == UserContext.OrganizationId.Value) ?? orgs.FirstOrDefault()
+            : orgs.FirstOrDefault();
+        _activeOrganizationId = UserContext.OrganizationId ?? _org?.Id ?? Guid.Empty;
 
-        // Load existing AI settings
-        var settings = await TenantSettingsService.GetAiSettingsAsync(TenantContext.TenantId);
+        // Load existing AI settings strictly scoped to this organization
+        var settings = await TenantSettingsService.GetOrganizationAiSettingsAsync(_activeOrganizationId);
         if (!string.IsNullOrEmpty(settings.ApiKey))
         {
             _aiApiKey = settings.ApiKey;
@@ -70,19 +80,53 @@
 
     private async Task SaveApiKeyAsync()
     {
-        if (!string.IsNullOrWhiteSpace(_aiApiKey))
+        if (string.IsNullOrWhiteSpace(_aiApiKey))
         {
-            await TenantSettingsService.SetAiSettingsAsync(TenantContext.TenantId, _aiApiKey, _aiProvider);
-            _isDirty = false;
-            _saveMessage = $"{_aiProvider} settings saved successfully.";
+            _saveIsError = true;
+            _saveMessage = "Please enter an API key before saving.";
+            await NotificationService.ShowWarningAsync(_saveMessage);
+            return;
+        }
 
-            // Clear message after 3 seconds
-            _ = Task.Run(async () =>
+        if (_activeOrganizationId == Guid.Empty)
+        {
+            _saveIsError = true;
+            _saveMessage = "Unable to identify active organization. Please re-select your organization.";
+            await NotificationService.ShowErrorAsync(_saveMessage);
+            return;
+        }
+
+        await TenantSettingsService.SetOrganizationAiSettingsAsync(_activeOrganizationId, _aiApiKey.Trim(), _aiProvider);
+        _isDirty = false;
+        _saveIsError = false;
+        _saveMessage = $"{_aiProvider} settings saved for this organization.";
+        await NotificationService.ShowSuccessAsync(_saveMessage);
+    }
+
+    private async Task TestApiKeyAsync()
+    {
+        _isTesting = true;
+        _saveMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await TenantSettingsService.TestAiConnectivityAsync(_aiProvider, _aiApiKey);
+            _saveIsError = !result.Success;
+            _saveMessage = result.Message;
+
+            if (result.Success)
             {
-                await Task.Delay(3000);
-                _saveMessage = null;
-                await InvokeAsync(StateHasChanged);
-            });
+                await NotificationService.ShowSuccessAsync(result.Message);
+            }
+            else
+            {
+                await NotificationService.ShowErrorAsync(result.Message);
+            }
+        }
+        finally
+        {
+            _isTesting = false;
         }
     }
 
