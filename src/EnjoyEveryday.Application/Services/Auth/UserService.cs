@@ -220,7 +220,7 @@ public class UserService : IUserService
         if (targetUserId == _userContext.UserId)
             throw new UnauthorizedAccessException("Cannot promote yourself to Lead Teacher.");
 
-        var canManage = _userContext.HasPermission(Permissions.StaffManage) || _userContext.HasPermission(Permissions.RoleAssign);
+        var canManage = CanManageBranchStaff();
         if (!canManage)
             throw new UnauthorizedAccessException("Requires staff.manage or role.assign permission to promote teachers.");
 
@@ -228,7 +228,7 @@ public class UserService : IUserService
         var organizationId = _userContext.OrganizationId ?? tenantId;
 
         // If caller is Branch Admin, verify they have authority over this specific branch
-        if (_scopeRepo != null && !_userContext.HasPermission(Permissions.OrganizationManage))
+        if (_scopeRepo != null && !IsOrganizationWideAdmin())
         {
             var assignedBranchIds = await _scopeRepo.GetAssignedBranchIdsAsync(tenantId, organizationId, _userContext.UserId, cancellationToken);
             if (!assignedBranchIds.Contains(branchId))
@@ -267,14 +267,14 @@ public class UserService : IUserService
     /// </summary>
     public async Task UpdateTeacherClassroomsAsync(Guid targetUserId, Guid branchId, IReadOnlyList<Guid> classroomIds, CancellationToken cancellationToken = default)
     {
-        var canManage = _userContext.HasPermission(Permissions.StaffManage) || _userContext.HasPermission(Permissions.ClassroomManage);
+        var canManage = CanManageBranchStaff() || _userContext.HasPermission(Permissions.ClassroomManage);
         if (!canManage)
             throw new UnauthorizedAccessException("Requires staff.manage or classroom.manage permission to update classroom assignments.");
 
         var tenantId = _tenantContext.TenantId;
         var organizationId = _userContext.OrganizationId ?? tenantId;
 
-        if (_scopeRepo != null && !_userContext.HasPermission(Permissions.OrganizationManage))
+        if (_scopeRepo != null && !IsOrganizationWideAdmin())
         {
             var assignedBranchIds = await _scopeRepo.GetAssignedBranchIdsAsync(tenantId, organizationId, _userContext.UserId, cancellationToken);
             if (!assignedBranchIds.Contains(branchId))
@@ -304,6 +304,31 @@ public class UserService : IUserService
                 UpdatedBy = _userContext.UserId
             }
         }, cancellationToken);
+    }
+
+    private bool IsOrganizationWideAdmin()
+    {
+        if (_userContext.HasPermission(Permissions.OrganizationManage))
+            return true;
+
+        return _userContext.Roles.Any(r =>
+            r.Equals(RoleTemplates.PlatformAdmin, StringComparison.OrdinalIgnoreCase) ||
+            r.Equals(RoleTemplates.OrganizationOwner, StringComparison.OrdinalIgnoreCase) ||
+            r.Equals(RoleTemplates.OrganizationAdmin, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool CanManageBranchStaff()
+    {
+        if (_userContext.HasPermission(Permissions.StaffManage) ||
+            _userContext.HasPermission(Permissions.RoleAssign) ||
+            IsOrganizationWideAdmin())
+        {
+            return true;
+        }
+
+        return _userContext.Roles.Any(r =>
+            r.Equals(RoleTemplates.BranchAdmin, StringComparison.OrdinalIgnoreCase) ||
+            r.Equals("Branch Admin", StringComparison.OrdinalIgnoreCase));
     }
 }
 
