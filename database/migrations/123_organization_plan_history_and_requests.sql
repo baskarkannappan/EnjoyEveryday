@@ -88,6 +88,17 @@ CREATE INDEX IF NOT EXISTS idx_org_plan_change_req_org
 CREATE INDEX IF NOT EXISTS idx_org_plan_change_req_status
     ON public.organization_plan_change_requests (status, created_at DESC);
 
+ALTER TABLE public.organizations
+    ADD COLUMN IF NOT EXISTS plan_id UUID,
+    ADD COLUMN IF NOT EXISTS plan_code VARCHAR(50),
+    ADD COLUMN IF NOT EXISTS plan_name VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS tariff_id UUID,
+    ADD COLUMN IF NOT EXISTS currency VARCHAR(10),
+    ADD COLUMN IF NOT EXISTS max_branches INT,
+    ADD COLUMN IF NOT EXISTS max_classrooms INT,
+    ADD COLUMN IF NOT EXISTS max_children INT,
+    ADD COLUMN IF NOT EXISTS includes_ai BOOLEAN;
+
 -- 3. Backfill initial history for existing organizations that do not yet have any history
 INSERT INTO public.organization_plan_history (
     tenant_id,

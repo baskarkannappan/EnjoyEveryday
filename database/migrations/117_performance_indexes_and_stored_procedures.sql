@@ -88,6 +88,22 @@ CREATE INDEX IF NOT EXISTS idx_emergency_contacts_child
 CREATE INDEX IF NOT EXISTS idx_child_consents_child_type_granted
     ON child_consents (child_id, consent_type, granted);
 
+CREATE TABLE IF NOT EXISTS public.daycare_announcements (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    tenant_id uuid NOT NULL,
+    organization_id uuid NOT NULL,
+    branch_id uuid,
+    title character varying(255) NOT NULL,
+    content text NOT NULL,
+    tag character varying(50) DEFAULT 'Notice'::character varying NOT NULL,
+    is_urgent boolean DEFAULT false NOT NULL,
+    author_name character varying(150),
+    author_role character varying(50),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    is_active boolean DEFAULT true NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_daycare_announcements_feed
     ON daycare_announcements (tenant_id, is_active, is_urgent DESC, created_at DESC);
 
