@@ -14,6 +14,7 @@ param(
     [string]$GitHubUser = "",
     [string]$GitHubToken = "",
     [switch]$LocalBuild,
+    [switch]$CompactDisk,
     [int]$HealthTimeoutSeconds = 60
 )
 
@@ -119,8 +120,38 @@ try {
             throw "Failed to pull images from ghcr.io. If packages are private, pass -GitHubUser <user> -GitHubToken <PAT with read:packages>, or re-run with -LocalBuild."
         }
 
+        Write-Host "==> Replacing old application containers (leaving DB untouched)..." -ForegroundColor Cyan
+        docker compose rm -sf @appServices | Out-Null
+
         Write-Host "==> Starting application containers in Docker Desktop..." -ForegroundColor Cyan
         docker compose up -d --no-deps @appServices
+    }
+
+    # 6. Reclaim disk space from superseded images, stopped containers, and build cache (safe: keeps running containers & DB volumes)
+    Write-Host "==> Pruning unused Docker containers, old images, and build cache..." -ForegroundColor Cyan
+    docker container prune -f | Out-Null
+    docker image prune -a -f | Out-Null
+    docker builder prune -f | Out-Null
+
+    if ($CompactDisk) {
+        $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        if (-not $isAdmin) {
+            Write-Warning "Skipping -CompactDisk: PowerShell is not running as Administrator (Docker containers and prune already succeeded)."
+        } else {
+            $vhdx = Join-Path $env:LOCALAPPDATA "Docker\wsl\disk\docker_data.vhdx"
+            if (Test-Path $vhdx) {
+                Write-Host "==> Compacting $vhdx (shutting down WSL temporarily)..." -ForegroundColor Yellow
+                wsl --shutdown
+                Start-Sleep -Seconds 3
+                if (Get-Command Optimize-VHD -ErrorAction SilentlyContinue) {
+                    Optimize-VHD -Path $vhdx -Mode Full
+                } else {
+                    $dpScript = "select vdisk file=`"$vhdx`"`nattach vdisk readonly`ncompact vdisk`ndetach vdisk`nexit"
+                    $dpScript | diskpart | Out-Null
+                }
+                Write-Host "[OK] Virtual disk compacted. Re-open Docker Desktop if needed." -ForegroundColor Green
+            }
+        }
     }
 
     # 7. Wait for ai-service healthcheck
