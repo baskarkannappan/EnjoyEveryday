@@ -9,6 +9,7 @@ from app.schemas.responses import IdeaResponse, ImproveResponse, MaterialsRespon
 from app.security.auth import get_tenant_context
 from app.security.tenant_context import TenantContext
 from app.providers.provider_registry import ai_provider_registry
+from app.config import settings
 from app.prompts.ideas import IDEAS_INSTRUCTION
 from app.prompts.improve import IMPROVE_INSTRUCTION
 from app.prompts.materials import MATERIALS_INSTRUCTION
@@ -149,9 +150,10 @@ async def generate_ideas(
             context_lines.append(f"  * {top_exp.title}{desc_snip}")
 
     prompt = "\n".join(context_lines)
+    active_model = getattr(ai_provider_registry.default, "_working_model", None) or settings.DEFAULT_MODEL
     meta = {
         "provider": "GoogleGemini",
-        "model": "gemini-3.1-flash-lite",
+        "model": active_model,
         "isFallback": False,
         "executionTimeMs": 0,
         "status": "Connected to Google Gemini"
@@ -165,8 +167,10 @@ async def generate_ideas(
             temperature=0.6
         )
         elapsed_ms = int((time.time() - start_time) * 1000)
+        resolved_model = getattr(ai_provider_registry.default, "_working_model", None) or active_model
+        meta["model"] = resolved_model
         meta["executionTimeMs"] = elapsed_ms
-        meta["status"] = f"Generated via Google Gemini (gemini-3.1-flash-lite) in {elapsed_ms}ms"
+        meta["status"] = f"Generated via Google Gemini ({resolved_model}) in {elapsed_ms}ms"
     except Exception as ex:
         elapsed_ms = int((time.time() - start_time) * 1000)
         logger.warning(f"AI generation failed for /api/ideas across all providers: {ex}. Building deterministic safe fallback.")
@@ -228,7 +232,8 @@ async def generate_ideas(
             validated_suggestions.append(clean_item)
 
     result = {"suggestions": validated_suggestions, "meta": meta}
-    await ai_cache.set(cache_key, result, ttl_seconds=1800)
+    if not meta.get("isFallback"):
+        await ai_cache.set(cache_key, result, ttl_seconds=1800)
     return result
 
 @router.post("/api/improve", response_model=ImproveResponse)

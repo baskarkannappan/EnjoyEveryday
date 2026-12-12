@@ -2,7 +2,9 @@ import json
 import asyncio
 import hashlib
 import logging
-from typing import Any, Optional, Type, List, Dict
+import re
+from typing import Any, Optional, Type, List, Dict, Tuple
+import httpx
 from pydantic import BaseModel
 from fastapi import HTTPException
 from google import genai
@@ -45,6 +47,44 @@ class GeminiProvider:
                 self._client_cache[key_hash] = genai.Client(api_key=api_key)
             return self._client_cache[key_hash]
 
+    async def _discover_latest_model(self, api_key: str) -> Optional[str]:
+        """Queries Gemini models endpoint and picks the newest fast flash/flash-lite model."""
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as http:
+                resp = await http.get(
+                    "https://generativelanguage.googleapis.com/v1beta/models",
+                    params={"key": api_key},
+                )
+                if resp.status_code != 200:
+                    return None
+                models = resp.json().get("models", [])
+        except Exception as ex:
+            logger.debug(f"Gemini model discovery skipped: {ex}")
+            return None
+
+        excluded = ("thinking", "pro", "tts", "audio", "image", "embedding", "aqa", "robotics", "computer-use", "customtools")
+        candidates: List[Tuple[Tuple[int, int, int, int], str]] = []
+        for item in models:
+            if "generateContent" not in item.get("supportedGenerationMethods", []):
+                continue
+            name = item.get("name", "").removeprefix("models/")
+            lower = name.lower()
+            if "flash" not in lower or any(tok in lower for tok in excluded):
+                continue
+            ver_match = re.search(r"gemini-(\d+)(?:\.(\d+))?", lower)
+            if not ver_match:
+                continue
+            major = int(ver_match.group(1))
+            minor = int(ver_match.group(2) or 0)
+            is_stable = 0 if ("preview" in lower or "exp" in lower) else 1
+            is_lite = 1 if "flash-lite" in lower else 0
+            candidates.append(((major, minor, is_stable, is_lite), name))
+
+        if not candidates:
+            return None
+        candidates.sort(key=lambda x: x[0], reverse=True)
+        return candidates[0][1]
+
     async def generate_json(
         self,
         prompt: str,
@@ -58,7 +98,15 @@ class GeminiProvider:
         if self._mock_handler:
             return await self._mock_handler(prompt, system_instruction, tenant_context, response_model)
 
-        preferred_model = model_name or self._working_model or settings.DEFAULT_MODEL
+        configured_model = settings.DEFAULT_MODEL
+        if not model_name and not self._working_model and configured_model.strip().lower() == "auto":
+            discovered = await self._discover_latest_model(tenant_context.gemini_api_key)
+            preferred_model = discovered or self.FALLBACK_MODELS[0]
+            if discovered:
+                logger.info(f"Auto-discovered latest fast Gemini model: {discovered}")
+        else:
+            preferred_model = model_name or self._working_model or configured_model
+
         models_to_try = [preferred_model]
         for m in self.FALLBACK_MODELS:
             if m not in models_to_try:
