@@ -69,3 +69,6 @@ To ensure immediate differentiation when multiple portals and browser tabs are o
 * Both `Daycare.Web` and `Admin.Web` reference `UI.Shared`.
 * `ee-foundation.css` in `UI.Shared/wwwroot/css/` enforces standard theme variables, typography (`--ee-font`), and standard zoom (`0.82`).
 
+## Android TWA Packaging (Daycare & Parent Portals)
+* Both `EnjoyEveryday.Daycare.Web` (`com.enjoyeveryday.daycare`) and `EnjoyEveryday.Parent.Web` (`com.enjoyeveryday.parent`) expose `192x192` / `512x512` PNG icons in `manifest.webmanifest`, `/.well-known/assetlinks.json` (configured via `TWA:AndroidPackageName` and `TWA:Sha256Fingerprints`), and `wwwroot/js/twaReconnect.js` for automatic Blazor circuit recovery on app resume.
+

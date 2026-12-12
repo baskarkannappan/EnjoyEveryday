@@ -66,3 +66,11 @@ All 5 Linux container Web Apps share a single `B1` instance (1 vCPU, 1.75 GB RAM
 2. **Enable `Always On`** and **Health Check** on all 5 Web Apps to prevent idle cold starts and route around unhealthy containers.
 3. **Evaluate `psql-enjoyeveryday-prod`**: Upgrade from `Standard_B1ms` to **`Standard_B2s`** (2 vCores, 4 GB RAM) if concurrent DB load increases.
 4. **Update Key Vault API usage** before `2027-02-27` per Azure Advisor notice (transition from API versions `2024-11-01, 2019-09-01, 2016-10-01` to `2026-02-01`).
+
+---
+
+## 5. Production App Service Inter-Service URLs (Fixed 2026-12-11)
+Azure App Service regional default hostnames must be used (short `*.azurewebsites.net` names do not resolve):
+- **`AI_SERVICE_BASE_URL` & `AiAgent__BaseUrl`** (on `enjoyeveryday-daycare` & `enjoyeveryday-api`): `https://enjoyeveryday-ai-f2eqhga5eghnahet.southindia-01.azurewebsites.net`
+- **`Services__ApiUrl`** (on `enjoyeveryday-daycare`): `https://enjoyeveryday-api-fmazbbgngdh7e9e2.southindia-01.azurewebsites.net`
+- **`TWA__AndroidPackageName` & `TWA__Sha256Fingerprints`** (on `enjoyeveryday-parent`): `com.enjoyeveryday.parent` (`6E:CD:F6:DE:C6:50:BA:ED:3D:B1:2D:E9:12:AC:47:5A:F8:2B:09:96:14:10:56:B8:47:16:70:FF:58:E1:C4:75`)

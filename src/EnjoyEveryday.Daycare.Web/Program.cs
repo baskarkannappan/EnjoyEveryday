@@ -233,6 +233,30 @@ app.MapStorybookEndpoints();
 app.MapBillingEndpoints();
 app.MapHub<EnjoyEveryday.Daycare.Web.Hubs.ClassroomChatHub>("/hubs/classroom-chat").RequireCors("AllowParentPortal");
 app.MapRealtimeChatEndpoints();
+
+app.MapGet("/.well-known/assetlinks.json", (IConfiguration config) =>
+{
+    var packageName = config["TWA:AndroidPackageName"] ?? "com.enjoyeveryday.daycare";
+    var fingerprints = (config["TWA:Sha256Fingerprints"] ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    var target = new Dictionary<string, object>
+    {
+        ["namespace"] = "android_app",
+        ["package_name"] = packageName,
+        ["sha256_cert_fingerprints"] = fingerprints
+    };
+
+    return Results.Json(new[]
+    {
+        new
+        {
+            relation = new[] { "delegate_permission/common.handle_all_urls" },
+            target
+        }
+    });
+}).AllowAnonymous();
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
