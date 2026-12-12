@@ -21,41 +21,35 @@
     <!-- BRANDING HEADER + DESKTOP COLLAPSE TOGGLE -->
     <div class="nav-brand-bar">
         <a href="/" @onclick="HandleNavItemClickAsync" class="nav-brand-link" title="EnjoyEveryday">
-            @if (!HostEnvironment.IsProduction())
-            {
-                <div class="nav-brand-logo">
-                    <img src="/images/logo.png" alt="EnjoyEveryday" style="width: 20px; height: 20px; object-fit: contain;" />
-                </div>
-            }
+            <div class="nav-brand-logo">
+                <img src="/images/logo.png" alt="EnjoyEveryday" style="width: 20px; height: 20px; object-fit: contain;" />
+            </div>
             <div class="nav-brand-text">
                 <div style="display: flex; align-items: center; gap: 6px;">
                     <span style="font-weight: 800; font-size: 13.5px; letter-spacing: -0.3px; color: var(--text, #26332d); line-height: 1.2;">EnjoyEveryday</span>
                     @if (!HostEnvironment.IsProduction())
                     {
-                        <span style="font-size: 9px; font-weight: 700; background: var(--accent-light, #eaf1ed); color: var(--accent-dark, #263c35); padding: 1px 5px; border-radius: 2px; border: 1px solid var(--color-info-border, #c8dacd); white-space: nowrap; flex-shrink: 0;">v2.1-pipeline</span>
+                        <span style="font-size: 9px; font-weight: 700; background: var(--accent-light, #eaf1ed); color: var(--accent-dark, #263c35); padding: 1px 5px; border-radius: 2px; border: 1px solid var(--color-info-border, #c8dacd); white-space: nowrap; flex-shrink: 0;">dev</span>
                     }
                 </div>
-                @if (!HostEnvironment.IsProduction())
-                {
-                    <div style="font-size: 10px; color: var(--muted, #6c7870); font-weight: 600;">
-                        @if (_currentNavView == "Teacher")
-                        {
-                            <span>My Classroom</span>
-                        }
-                        else if (_currentNavView == "LeadTeacher")
-                        {
-                            <span>Lead Classroom Coordination</span>
-                        }
-                        else if (_currentNavView == "BranchAdmin")
-                        {
-                            <span>Branch Operations</span>
-                        }
-                        else
-                        {
-                            <span>Organization Management</span>
-                        }
-                    </div>
-                }
+                <div style="font-size: 10px; color: var(--muted, #6c7870); font-weight: 600;">
+                    @if (_currentNavView == "Teacher")
+                    {
+                        <span>Educator · Classroom</span>
+                    }
+                    else if (_currentNavView == "LeadTeacher")
+                    {
+                        <span>Lead Teacher</span>
+                    }
+                    else if (_currentNavView == "BranchAdmin")
+                    {
+                        <span>Branch Operations</span>
+                    }
+                    else
+                    {
+                        <span>Organization Admin</span>
+                    }
+                </div>
             </div>
         </a>
         <button type="button"
@@ -63,7 +57,14 @@
                 @onclick="() => ToggleSidebarCollapse.InvokeAsync()"
                 title="@(IsSidebarCollapsed ? "Expand menu" : "Collapse menu")"
                 aria-label="@(IsSidebarCollapsed ? "Expand navigation menu" : "Collapse navigation menu")">
-            @(IsSidebarCollapsed ? "»" : "«")
+            @if (IsSidebarCollapsed)
+            {
+                <FluentIcon Value="@(new Icons.Regular.Size16.ChevronDoubleRight())" Color="Color.Custom" CustomColor="#ffffff" />
+            }
+            else
+            {
+                <FluentIcon Value="@(new Icons.Regular.Size16.ChevronDoubleLeft())" Color="Color.Custom" CustomColor="#ffffff" />
+            }
         </button>
     </div>
 
@@ -87,16 +88,19 @@
     @* ========================================================================= *@
     @foreach (var group in GetActiveNavGroups())
     {
-        <div class="nav-group-header" title="@group.Title" @onclick="() => HandleGroupClickAsync(group.Key)">
-            <div class="nav-group-header-label">
-                <FluentIcon Value="@group.Icon" Width="15px" Color="Color.Custom" CustomColor="@group.Color" />
-                <span class="nav-group-header-title">@group.Title</span>
-            </div>
-            <span class="nav-group-header-chevron">@(IsGroupOpen(group.Key) ? "▾" : "▸")</span>
-        </div>
-        @if (IsGroupOpen(group.Key))
+        @if (!group.IsPinned || IsSidebarCollapsed)
         {
-            <div class="nav-group">
+            <button type="button" class="nav-group-header @(IsGroupOpen(group.Key) ? "is-open" : "")" title="@group.Title" @onclick="() => HandleGroupClickAsync(group.Key)" aria-expanded="@IsGroupOpen(group.Key)">
+                <div class="nav-group-header-label">
+                    <FluentIcon Value="@group.Icon" Width="15px" Color="Color.Custom" CustomColor="@group.Color" />
+                    <span class="nav-group-header-title">@group.Title</span>
+                </div>
+                <span class="nav-group-header-chevron">@(IsGroupOpen(group.Key) ? "▾" : "▸")</span>
+            </button>
+        }
+        @if (group.IsPinned || IsGroupOpen(group.Key))
+        {
+            <div class="nav-group @(group.IsPinned ? "nav-group-pinned" : "")">
                 @foreach (var item in group.Items)
                 {
                     @if (item.SubItems is not null && !string.IsNullOrEmpty(item.SubmenuKey))
@@ -153,10 +157,23 @@
                 var initial = !string.IsNullOrWhiteSpace(userName) ? userName.Trim()[0].ToString().ToUpper() : "E";
             }
             <div class="nav-profile-footer">
-                <div class="nav-controls-card">
-                    @if (!HostEnvironment.IsProduction() && _availableViewsCount > 1)
-                    {
-                        <div class="nav-view-switcher">
+                @if (_isAccountMenuOpen)
+                {
+                    <div class="nav-account-popover">
+                        <EnjoyEveryday.UI.Shared.Components.ThemeSwitcher />
+                        <div class="nav-account-links" @onclick="HandleNavItemClickAsync">
+                            <a href="/profile" class="nav-account-link">My Profile</a>
+                            <a href="/organization/branch-info" class="nav-account-link">Campus Info</a>
+                            <a href="/support" class="nav-account-link">Help &amp; Support</a>
+                            <a href="/version" class="nav-account-link">Version</a>
+                        </div>
+                    </div>
+                }
+
+                @if (_availableViewsCount > 1)
+                {
+                    <div class="nav-controls-card">
+                        <div class="nav-view-switcher" style="padding-top: 0; border-top: none;">
                             <label for="nav-view-select" class="nav-view-label">View</label>
                             <select id="nav-view-select" class="nav-view-select" @onchange="HandleSwitchView">
                                 @if (_availableViews.Contains("Teacher"))
@@ -177,13 +194,12 @@
                                 }
                             </select>
                         </div>
-                    }
-                    <EnjoyEveryday.UI.Shared.Components.ThemeSwitcher />
-                </div>
+                    </div>
+                }
 
-                <div class="nav-profile-row" @onclick="HandleNavItemClickAsync">
+                <div class="nav-profile-row">
                     <!-- Avatar and user info -->
-                    <a href="/profile" class="nav-profile-info" title="@userName (@_currentNavView) — View Profile">
+                    <a href="/profile" @onclick="HandleNavItemClickAsync" class="nav-profile-info" title="@userName (@_currentNavView) — View Profile">
                         <div class="nav-profile-avatar">
                             @initial
                         </div>
@@ -195,22 +211,31 @@
 
                     <!-- Action buttons -->
                     <div class="nav-profile-actions">
+                        <button type="button"
+                                class="nav-action-btn nav-secondary-action @(_isAccountMenuOpen ? "is-active" : "")"
+                                @onclick="ToggleAccountMenu"
+                                title="Theme, Support &amp; Account"
+                                aria-expanded="@_isAccountMenuOpen">
+                            <FluentIcon Value="@(new Icons.Regular.Size16.Settings())" Color="Color.Custom" CustomColor="var(--accent-dark, #31523c)" />
+                        </button>
                         @if (_assignedBranchIds.Count > 1)
                         {
-                            <a href="/select-branch" 
-                               title="Switch Branch" 
+                            <a href="/select-branch"
+                               @onclick="HandleNavItemClickAsync"
+                               title="Switch Branch"
                                class="nav-action-btn nav-secondary-action">
                                 <FluentIcon Value="@(new Icons.Regular.Size16.Building())" Color="Color.Custom" CustomColor="var(--accent, #52745e)" />
                             </a>
                         }
-                        <a href="/select-organization" 
-                           title="Switch Organization" 
+                        <a href="/select-organization"
+                           @onclick="HandleNavItemClickAsync"
+                           title="Switch Organization"
                            class="nav-action-btn nav-secondary-action">
                             <FluentIcon Value="@(new Icons.Regular.Size16.BuildingSwap())" Color="Color.Custom" CustomColor="var(--accent, #52745e)" />
                         </a>
-                        <a href="/auth/logout" 
-                           data-enhance-nav="false" 
-                           title="Sign Out" 
+                        <a href="/auth/logout"
+                           data-enhance-nav="false"
+                           title="Sign Out"
                            class="nav-action-btn nav-signout-btn">
                             <FluentIcon Value="@(new Icons.Regular.Size20.SignOut())" Color="Color.Custom" CustomColor="#dc2626" Width="15px" />
                         </a>
@@ -223,19 +248,71 @@
 
 <style>
     .nav-group-header {
+        width: 100%;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 9px 10px 8px 10px;
+        padding: 8px 10px 6px 10px;
         margin-top: 6px;
         cursor: pointer;
         user-select: none;
+        border: none;
+        border-top: 1px solid rgba(228, 231, 223, 0.7);
         border-radius: 6px;
-        border-top: 1px solid rgba(228, 231, 223, 0.75);
+        background: transparent;
         transition: background 0.15s ease, color 0.15s ease;
         -webkit-tap-highlight-color: transparent;
-        min-height: 38px;
+        min-height: 34px;
         box-sizing: border-box;
+        text-align: left;
+    }
+
+    .nav-group-header.is-open .nav-group-header-title {
+        color: var(--accent-dark, #31523c) !important;
+    }
+
+    .nav-group-pinned {
+        margin-bottom: 6px;
+        padding-bottom: 4px;
+    }
+
+    .nav-account-popover {
+        background: var(--surface, #ffffff);
+        border: 1px solid var(--border, #e4e7df);
+        border-radius: 10px;
+        padding: 10px;
+        box-shadow: var(--shadow, 0 8px 30px rgba(40, 55, 47, .08));
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .nav-account-links {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        padding-top: 6px;
+        border-top: 1px solid var(--border, #e4e7df);
+    }
+
+    .nav-account-link {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text, #26332d);
+        text-decoration: none;
+        padding: 5px 7px;
+        border-radius: 6px;
+        transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .nav-account-link:hover {
+        background: var(--accent-light, #e6eee9);
+        color: var(--accent-dark, #31523c);
+    }
+
+    .nav-action-btn.is-active {
+        background: var(--accent-light, #e6eee9);
+        border-color: var(--accent, #52745e);
     }
 
     .nav-group-header:hover {
@@ -255,10 +332,10 @@
     }
 
     .nav-group-header-title {
-        font-size: 12px !important;
-        font-weight: 700 !important;
-        text-transform: none !important;
-        letter-spacing: 0.2px !important;
+        font-size: 10.5px !important;
+        font-weight: 750 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.6px !important;
         color: var(--muted, #6c7870) !important;
         margin: 0 !important;
         line-height: 1.2;
@@ -316,7 +393,8 @@
     .custom-nav .nav-item.active {
         background: var(--accent-light, #e6eee9) !important;
         color: var(--accent-dark, #31523c) !important;
-        font-weight: 600;
+        font-weight: 700;
+        box-shadow: inset 3px 0 0 var(--accent-dark, #31523c);
     }
 
     /* Submenu Parent & Toggle */
@@ -453,25 +531,24 @@
     }
 
     .nav-rail-toggle-btn {
-        width: 24px;
-        height: 24px;
+        width: 26px;
+        height: 26px;
         border-radius: var(--radius-sm, 6px);
-        border: 1px solid var(--border, #e4e7df);
-        background: var(--surface, #ffffff);
-        color: var(--muted, #6c7870);
-        font-size: 13px;
-        font-weight: 700;
+        border: 1px solid var(--accent-dark, #31523c);
+        background: var(--accent-dark, #31523c);
+        color: #ffffff;
         display: inline-grid;
         place-items: center;
         cursor: pointer;
         flex-shrink: 0;
         line-height: 1;
         padding: 0;
+        transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .nav-rail-toggle-btn:hover {
-        background: var(--surface-soft, #f8f9f5);
-        color: var(--text, #26332d);
+        background: var(--accent, #557c6c);
+        border-color: var(--accent, #557c6c);
     }
 
     @@media (max-width: 768px) {
@@ -507,6 +584,7 @@
         .custom-nav.is-collapsed .nav-group-header-chevron,
         .custom-nav.is-collapsed .nav-group,
         .custom-nav.is-collapsed .nav-controls-card,
+        .custom-nav.is-collapsed .nav-account-popover,
         .custom-nav.is-collapsed .nav-profile-meta,
         .custom-nav.is-collapsed .nav-secondary-action {
             display: none !important;

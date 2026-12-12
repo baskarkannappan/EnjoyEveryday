@@ -38,4 +38,6 @@ Legacy strings in database seed scripts must be normalized:
 * `Permissions.StaffManage`: Manage teachers, view roster, mark teacher attendance.
 * `Permissions.AttendanceRecord`: Mark child and teacher attendance.
 * `Permissions.ClassroomManage`: Create and edit classrooms.
+* `Permissions.ExperienceSchedule`: Plan and schedule classroom experiences (`PlannerService.ScheduleExperienceAsync`).
+* **Database Sync (`148_sync_all_permissions_and_role_matrix.sql`)**: Idempotently seeds all canonical `permissions` rows and syncs `role_permissions` from `enjoy_role_template()`, `LeadTeacher`, and post-`044` operational permissions (`staff.manage`, `materials.*`, `staff.roster.view`, etc.) across all tenants. Because `AppIdentityContext.Permissions` reads `"Permission"` claims from the auth cookie, users must sign out and sign back in to pick up newly granted role permissions.
 
