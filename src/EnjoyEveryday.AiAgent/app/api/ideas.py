@@ -228,7 +228,8 @@ async def generate_ideas(
             validated_suggestions.append(clean_item)
 
     result = {"suggestions": validated_suggestions, "meta": meta}
-    await ai_cache.set(cache_key, result, ttl_seconds=1800)
+    if not meta.get("isFallback"):
+        await ai_cache.set(cache_key, result, ttl_seconds=1800)
     return result
 
 @router.post("/api/improve", response_model=ImproveResponse)
